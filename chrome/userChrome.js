@@ -1,0 +1,598 @@
+// Privileged per-window tweaks. Loaded into every browser window by mozilla.cfg
+// (see autoconfig/). Runs with full chrome privileges: `window`/`document` are
+// the browser window.
+
+(function () {
+  let keyset = document.getElementById("mainKeyset");
+
+  // Ctrl+/ : focus the URL bar and select all of it (same command as Ctrl+L).
+  // reserved="true" lets it win over web pages that bind Ctrl+/ themselves.
+  let key = document.createXULElement("key");
+  key.id = "custom-key-focusURLBar";
+  key.setAttribute("key", "/");
+  key.setAttribute("modifiers", "accel");
+  key.setAttribute("command", "Browser:OpenLocation");
+  key.setAttribute("reserved", "true");
+  keyset.appendChild(key);
+
+  // Ctrl+T : open an empty URL bar instead of a tab. Whatever is opened from
+  // it goes to a new tab; leaving it (Escape, clicking away) opens nothing.
+  let newTabPending = false;
+  let cmd = document.createXULElement("command");
+  cmd.id = "custom-cmd-newTabFromURLBar";
+  cmd.addEventListener("command", () => {
+    gURLBar.focus();
+    gURLBar.value = "";
+    newTabPending = true;
+  });
+  document.getElementById("mainCommandSet").appendChild(cmd);
+  document.getElementById("key_newNavigatorTab").setAttribute("command", cmd.id);
+
+  // The URL bar asks its controller where to open a result; turn "current"
+  // into "tab" while a Ctrl+T is pending. Firefox already reuses the tab
+  // instead when the current one is empty.
+  let controller = gURLBar.controller;
+  let whereToOpen = controller.whereToOpen.bind(controller);
+  controller.whereToOpen = event => {
+    let where = whereToOpen(event);
+    if (newTabPending && where == "current" && !gBrowser.selectedTab.isEmpty) {
+      where = "tab";
+    }
+    return where;
+  };
+  gURLBar.inputField.addEventListener("blur", () => {
+    // Left without opening anything: put the current page's address back
+    // instead of the text that was meant for the new tab.
+    if (newTabPending) {
+      gURLBar.handleRevert();
+    }
+    newTabPending = false;
+  });
+  document.getElementById("Browser:OpenLocation")
+    .addEventListener("command", () => { newTabPending = false; });
+
+  // ---- Tab switcher -------------------------------------------------------
+  // Tap Ctrl+Tab / Ctrl+Shift+Tab: next / previous tab, as before.
+  // Hold it: a switcher opens with every tab's icon in two columns at the
+  // window edges and a preview of the selected tab in the middle. Then
+  // Ctrl+Tab / Ctrl+Shift+Tab or the arrow keys move, the mouse selects by
+  // hovering, Enter or a click switches, Escape or a click outside cancels,
+  // Ctrl+W closes the selected tab and keeps the switcher open.
+  const HOLD_MS = 250;
+  const HTML = "http://www.w3.org/1999/xhtml";
+  const DEFAULT_ICON = "chrome://global/skin/icons/defaultFavicon.svg";
+  const { PageThumbs } = ChromeUtils.importESModule("resource://gre/modules/PageThumbs.sys.mjs");
+  const el = (tag, cls) => {
+    let e = document.createElementNS(HTML, tag);
+    e.className = cls;
+    return e;
+  };
+  const iconImg = src => {
+    let img = el("img", "");
+    img.src = src;
+    img.onerror = () => { img.src = DEFAULT_ICON; };
+    return img;
+  };
+
+  // ---- Tab identity: title and icon, even while a tab (re)loads ------------
+  // While loading, Firefox shows a tab's address as its title and no icon.
+  // History already saved every visited page's last title and favicon, so
+  // fall back to those (the icon through the page-icon: protocol), and to the
+  // bare site name for pages history doesn't know.
+  const { PlacesUtils } = ChromeUtils.importESModule("resource://gre/modules/PlacesUtils.sys.mjs");
+  const isWeb = url => /^(https?|file):/.test(url);
+  const looksLikeAddress = label => !!label && !label.includes(" ") && /[./]/.test(label);
+  // Addresses the tab is (or will be) showing, best first. A tab that hasn't
+  // loaded yet (after a restart, or a new tab mid-load) is still on
+  // about:blank and its label is the address it's heading to.
+  function tabURLs(tab) {
+    let url = tab.linkedBrowser?.currentURI?.spec;
+    if (isWeb(url)) {
+      return [url];
+    }
+    try {
+      url = SessionStore.getLazyTabValue(tab, "url");
+      if (isWeb(url)) {
+        return [url];
+      }
+    } catch (e) {}
+    let label = tab.label;
+    if (isWeb(label)) {
+      return [label];
+    }
+    return looksLikeAddress(label) ? ["https://" + label, "http://" + label] : [];
+  }
+  function labelIsAddress(label, url) {
+    let bare = s => s.replace(/^[a-z]+:\/\//i, "").replace(/^www\./, "");
+    return !label || label == url || (looksLikeAddress(label) && bare(url).startsWith(bare(label)));
+  }
+  // Best guess right now. `lookup` means history may know a better title,
+  // `iconLookup` a better icon.
+  function tabIdentity(tab) {
+    let urls = tabURLs(tab);
+    let url = urls[0] || "";
+    let image = tab.getAttribute("image");
+    let title = tab.label;
+    let lookup = !!url && labelIsAddress(title, url);
+    if (lookup) {
+      try {
+        title = new URL(url).hostname.replace(/^www\./, "") || title;
+      } catch (e) {}
+    }
+    return { urls, icon: image || DEFAULT_ICON, title, lookup, iconLookup: !image && !!url };
+  }
+  // What history saved for the tab's address: { title, icon }, either null.
+  async function historyIdentity(id) {
+    let found = { title: null, icon: null };
+    if (!id.lookup && !id.iconLookup) {
+      return found;
+    }
+    for (let url of id.urls) {
+      if (id.lookup && !found.title) {
+        found.title = (await PlacesUtils.history.fetch(url).catch(() => null))?.title || null;
+      }
+      if (id.iconLookup && !found.icon) {
+        let favicon = await PlacesUtils.favicons.getFaviconForPage(Services.io.newURI(url)).catch(() => null);
+        found.icon = favicon ? "page-icon:" + url : null;
+      }
+    }
+    return found;
+  }
+
+  // We handle Ctrl+Tab ourselves; stop the tab box from doing it too.
+  gBrowser.tabbox.handleCtrlTab = false;
+
+  let switcher = {
+    state: "idle", // "idle" | "pending" (Tab down, tap or hold?) | "open"
+    dir: 1,
+    timer: null,
+    tabs: [],
+    tiles: [],
+    index: 0,
+    previews: new WeakMap(), // tab -> last captured canvas
+
+    root: el("div", "custom-tab-switcher"),
+    left: el("div", "custom-tab-switcher-column"),
+    right: el("div", "custom-tab-switcher-column"),
+    center: el("div", "custom-tab-switcher-center"),
+    preview: el("div", "custom-tab-switcher-preview"),
+    title: el("div", "custom-tab-switcher-title"),
+
+    init() {
+      this.root.popover = "manual";
+      this.root.tabIndex = -1;
+      this.center.append(this.preview, this.title);
+      this.root.append(this.left, this.center, this.right);
+      this.root.addEventListener("click", e => {
+        if (e.target == this.root) {
+          this.close();
+        }
+      });
+      document.body.appendChild(this.root);
+    },
+
+    tap() {
+      this.state = "idle";
+      gBrowser.tabContainer.advanceSelectedTab(this.dir, true);
+    },
+
+    buildTiles() {
+      this.tabs = gBrowser.visibleTabs.filter(t => !t.closing);
+      let half = Math.ceil(this.tabs.length / 2);
+      this.tiles = this.tabs.map((tab, i) => {
+        let tile = el("div", "custom-tab-switcher-tile");
+        let id = tabIdentity(tab);
+        let img = iconImg(id.icon);
+        tile.appendChild(img);
+        tile.title = id.title;
+        historyIdentity(id).then(found => {
+          if (found.icon) {
+            img.src = found.icon;
+          }
+          if (found.title) {
+            tile.title = found.title;
+          }
+        });
+        tile.addEventListener("mouseenter", () => this.select(i));
+        tile.addEventListener("click", () => this.commit(i));
+        return tile;
+      });
+      this.left.replaceChildren(...this.tiles.slice(0, half));
+      this.right.replaceChildren(...this.tiles.slice(half));
+    },
+
+    open() {
+      this.buildTiles();
+      let n = this.tabs.length;
+
+      // Size the preview like the content area, as large as fits.
+      let browser = gBrowser.selectedBrowser;
+      let aspect = browser.clientWidth / Math.max(browser.clientHeight, 1);
+      let w = Math.min(innerWidth - 2 * 120, 1000);
+      let h = w / aspect;
+      if (h > innerHeight * 0.7) {
+        h = innerHeight * 0.7;
+        w = h * aspect;
+      }
+      this.preview.style.width = Math.round(w) + "px";
+      this.preview.style.height = Math.round(h) + "px";
+
+      this.state = "open";
+      this.root.showPopover();
+      this.root.focus();
+      let current = this.tabs.indexOf(gBrowser.selectedTab);
+      this.select((current + this.dir + n) % n);
+    },
+
+    step(delta) {
+      let n = this.tabs.length;
+      this.select((this.index + delta + n) % n);
+    },
+
+    // Left/Right: jump to the same row in the other column.
+    otherColumn() {
+      let half = Math.ceil(this.tabs.length / 2);
+      let i = this.index < half ? this.index + half : this.index - half;
+      this.select(Math.min(i, this.tabs.length - 1));
+    },
+
+    select(i) {
+      this.tiles[this.index]?.classList.remove("selected");
+      this.index = i;
+      let tile = this.tiles[i];
+      tile.classList.add("selected");
+      tile.scrollIntoView({ block: "nearest" });
+      let tab = this.tabs[i];
+      let id = tabIdentity(tab);
+      this.title.textContent = id.title;
+      historyIdentity(id).then(found => {
+        if (found.title && this.state == "open" && this.tabs[this.index] == tab) {
+          this.title.textContent = found.title;
+        }
+      });
+      this.showPreview(tab);
+    },
+
+    showPreview(tab) {
+      let cached = this.previews.get(tab);
+      if (cached) {
+        this.preview.replaceChildren(cached);
+      } else {
+        // No snapshot yet: the tile's icon, big.
+        this.preview.replaceChildren(iconImg(this.tiles[this.index].firstChild.src));
+      }
+      // Unloaded tabs have nothing to capture; they keep the big icon.
+      if (tab.hasAttribute("pending") || !tab.linkedBrowser) {
+        return;
+      }
+      let canvas = el("canvas", "");
+      canvas.width = Math.round(parseFloat(this.preview.style.width) * devicePixelRatio);
+      canvas.height = Math.round(parseFloat(this.preview.style.height) * devicePixelRatio);
+      PageThumbs.captureTabPreviewThumbnail(tab.linkedBrowser, canvas).then(ok => {
+        if (!ok) {
+          return;
+        }
+        this.previews.set(tab, canvas);
+        if (this.state == "open" && this.tabs[this.index] == tab) {
+          this.preview.replaceChildren(canvas);
+        }
+      }, () => {});
+    },
+
+    closeSelected() {
+      gBrowser.removeTab(this.tabs[this.index], { animate: false });
+    },
+
+    // Tabs opened or closed while open: rebuild, keeping the selection's place.
+    refresh() {
+      if (this.state != "open") {
+        return;
+      }
+      this.buildTiles();
+      if (!this.tabs.length) {
+        this.close();
+        return;
+      }
+      this.select(Math.min(this.index, this.tabs.length - 1));
+      this.root.focus();
+    },
+
+    commit(i = this.index) {
+      let tab = this.tabs[i];
+      this.close();
+      gBrowser.selectedTab = tab;
+    },
+
+    close() {
+      if (this.state != "open") {
+        return;
+      }
+      this.state = "idle";
+      this.root.hidePopover();
+      gBrowser.selectedBrowser.focus();
+    },
+  };
+  switcher.init();
+
+  window.addEventListener("keydown", e => {
+    if (e.key == "Tab" && e.ctrlKey && !e.altKey && !e.metaKey) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      let dir = e.shiftKey ? -1 : 1;
+      if (e.repeat) {
+        return; // holding Tab: the timer decides
+      }
+      if (switcher.state == "open") {
+        switcher.step(dir);
+      } else if (switcher.state == "idle") {
+        switcher.state = "pending";
+        switcher.dir = dir;
+        switcher.timer = setTimeout(() => switcher.open(), HOLD_MS);
+      }
+      return;
+    }
+    if (switcher.state != "open") {
+      return;
+    }
+    switch (e.key) {
+      case "Escape": switcher.close(); break;
+      case "w":
+      case "W":
+        if (!e.ctrlKey) {
+          return;
+        }
+        switcher.closeSelected();
+        break;
+      case "Enter": switcher.commit(); break;
+      case "ArrowUp": switcher.step(-1); break;
+      case "ArrowDown": switcher.step(1); break;
+      case "ArrowLeft":
+      case "ArrowRight": switcher.otherColumn(); break;
+      default: return;
+    }
+    e.preventDefault();
+    e.stopImmediatePropagation();
+  }, true);
+
+  // Tab or Ctrl released before HOLD_MS: it was a tap.
+  window.addEventListener("keyup", e => {
+    if (switcher.state == "pending" && (e.key == "Tab" || e.key == "Control")) {
+      clearTimeout(switcher.timer);
+      switcher.tap();
+    }
+  }, true);
+
+  // Only when the window itself loses focus (e.g. switching apps); focus
+  // moving into a page, as when the current tab closes, doesn't count.
+  window.addEventListener("blur", () => setTimeout(() => {
+    if (!document.hasFocus()) {
+      switcher.close();
+    }
+  }));
+  // The closing tab is still listed while TabClose runs, so refresh after it.
+  for (let type of ["TabClose", "TabOpen"]) {
+    gBrowser.tabContainer.addEventListener(type, () => setTimeout(() => switcher.refresh()));
+  }
+
+  // ---- Tab-switch indicator -----------------------------------------------
+  // On every tab switch, a glass chip in the top-left corner shows the new
+  // tab's icon, widens to reveal its title, then narrows back and fades out.
+  // Switching again while it's up morphs the icon into the new one and swaps
+  // the title. If the tab's real title or icon arrives (it was loading) while
+  // the chip is up, it swaps to them the same way.
+  const CHIP_SIZE = 48;
+  const CHIP_FADE_MS = 400;
+  const CHIP_FADE_EASE = "cubic-bezier(0.4, 0, 0.2, 1)"; // gentle at both ends
+  const CHIP_TITLE_MS = 1400; // how long the title stays readable
+  const CHIP_COLLAPSE_MS = 300; // matches the width transition in the CSS
+  const CHIP_EASE = "cubic-bezier(0.2, 0, 0, 1)";
+  let chip = {
+    root: el("div", "custom-tab-chip"),
+    iconBox: el("div", "custom-tab-chip-icon"),
+    title: el("div", "custom-tab-chip-title"),
+    icon: null,
+    tab: null,
+    width: CHIP_SIZE, // width that fits the current title
+    timers: [],
+    fadeOut: null,
+
+    init() {
+      this.root.popover = "manual";
+      this.root.append(this.iconBox, this.title);
+      document.body.appendChild(this.root);
+      gBrowser.tabContainer.addEventListener("TabSelect", e => this.show(e.target));
+      gBrowser.tabContainer.addEventListener("TabAttrModified", e => {
+        if (e.target == this.tab && this.root.matches(":popover-open") && !this.fadeOut &&
+            e.detail.changed.some(a => a == "label" || a == "image")) {
+          this.refresh();
+        }
+      });
+    },
+
+    // The shown tab's title or icon changed while the chip is up.
+    refresh() {
+      let id = tabIdentity(this.tab);
+      let current = this.icon?.getAttribute("src");
+      if (id.icon == current || id.icon == DEFAULT_ICON) {
+        // Same icon, or the tab lost its icon (Firefox clears it while a
+        // page reloads): keep showing what we have.
+      } else if (current?.startsWith("page-icon:")) {
+        // History's copy -> the live icon: usually the same picture, no morph.
+        this.icon.src = id.icon;
+      } else {
+        this.morphTo(id.icon);
+      }
+      if (!id.lookup) {
+        this.setTitle(id.title);
+      }
+    },
+
+    // Swap in history's title/icon when the tab doesn't have its own yet.
+    improveFromHistory(id, tab) {
+      historyIdentity(id).then(found => {
+        if (this.tab != tab || !this.root.matches(":popover-open") || this.fadeOut) {
+          return;
+        }
+        if (found.icon && this.icon?.getAttribute("src") == DEFAULT_ICON) {
+          this.morphTo(found.icon);
+        }
+        // The tab may have got its real title meanwhile; that wins.
+        let now = tabIdentity(tab);
+        if (found.title && now.lookup) {
+          this.setTitle(found.title);
+        }
+      });
+    },
+
+    morphTo(src) {
+      let old = this.icon;
+      this.icon = iconImg(src);
+      this.iconBox.appendChild(this.icon);
+      let timing = { duration: 250, easing: CHIP_EASE, fill: "forwards" };
+      old?.animate([{ transform: "scale(1)", opacity: 1 }, { transform: "scale(0.4)", opacity: 0 }], timing)
+        .finished.then(() => old.remove(), () => {});
+      this.icon.animate([{ transform: "scale(1.6)", opacity: 0 }, { transform: "scale(1)", opacity: 1 }], timing);
+    },
+
+    // Set the title; while it's showing, crossfade and resize to fit.
+    setTitle(text) {
+      if (text == this.title.textContent) {
+        return;
+      }
+      let shown = this.title.classList.contains("shown");
+      if (shown) {
+        this.title.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200 });
+      }
+      this.title.textContent = text;
+      this.width = CHIP_SIZE + this.title.offsetWidth;
+      if (shown) {
+        this.root.style.width = this.width + "px";
+      }
+    },
+
+    later(ms, fn) {
+      this.timers.push(setTimeout(fn, ms));
+    },
+
+    show(to) {
+      // Switching underneath the open switcher (e.g. its Ctrl+W closed the
+      // current tab) isn't a switch you made.
+      if (switcher.state == "open") {
+        return;
+      }
+      this.timers.forEach(clearTimeout);
+      this.timers = [];
+      // Caught mid fade-out: treat it as closed and fade in again.
+      if (this.fadeOut) {
+        this.fadeOut.cancel();
+        this.fadeOut = null;
+        this.root.hidePopover();
+      }
+      let wasOpen = this.root.matches(":popover-open");
+      let id = tabIdentity(to);
+      this.tab = to;
+      if (!wasOpen) {
+        // Fresh chip: it fades in, slightly growing, with the icon; no morph.
+        this.icon = iconImg(id.icon);
+        this.iconBox.replaceChildren(this.icon);
+        this.title.classList.remove("shown");
+        this.root.style.width = CHIP_SIZE + "px";
+        this.root.showPopover();
+        this.root.animate(
+          [{ opacity: 0, transform: "scale(0.85)" }, { opacity: 1, transform: "scale(1)" }],
+          { duration: CHIP_FADE_MS, easing: CHIP_FADE_EASE }
+        );
+      } else {
+        // Chip already up: morph the icon it shows into the new one.
+        this.morphTo(id.icon);
+      }
+
+      this.setTitle(id.title);
+      this.improveFromHistory(id, to);
+
+      // Widen only once the fade-in has settled.
+      let expandAt = wasOpen ? 0 : CHIP_FADE_MS;
+      this.later(expandAt, () => {
+        this.root.style.width = this.width + "px";
+        this.title.classList.add("shown");
+      });
+      this.later(expandAt + CHIP_TITLE_MS, () => {
+        this.title.classList.remove("shown");
+        this.root.style.width = CHIP_SIZE + "px";
+      });
+      this.later(expandAt + CHIP_TITLE_MS + CHIP_COLLAPSE_MS, () => {
+        this.fadeOut = this.root.animate(
+          [{ opacity: 1, transform: "scale(1)" }, { opacity: 0, transform: "scale(0.85)" }],
+          { duration: CHIP_FADE_MS, easing: CHIP_FADE_EASE, fill: "forwards" }
+        );
+        this.fadeOut.finished.then(() => {
+          this.fadeOut = null;
+          this.root.hidePopover();
+          this.root.getAnimations().forEach(a => a.cancel());
+        }, () => {});
+      });
+    },
+  };
+  chip.init();
+
+  // ---- Loading indicator --------------------------------------------------
+  // While the current tab loads, a glass circle with a spinning arc sits in
+  // the top-right corner. Loads shorter than SPINNER_DELAY_MS don't show it.
+  const SPINNER_DELAY_MS = 150;
+  let spinner = {
+    root: el("div", "custom-load-spinner"),
+    timer: null,
+    fade: null,
+
+    init() {
+      this.root.popover = "manual";
+      document.body.appendChild(this.root);
+      gBrowser.tabContainer.addEventListener("TabSelect", () => this.update());
+      gBrowser.tabContainer.addEventListener("TabAttrModified", e => {
+        if (e.target.selected && e.detail.changed.includes("busy")) {
+          this.update();
+        }
+      });
+    },
+
+    update() {
+      clearTimeout(this.timer);
+      let busy = gBrowser.selectedTab.hasAttribute("busy");
+      let shown = this.root.matches(":popover-open") && !this.fade;
+      if (busy && !shown) {
+        this.timer = setTimeout(() => this.show(), SPINNER_DELAY_MS);
+      } else if (!busy && this.root.matches(":popover-open")) {
+        this.hide();
+      }
+    },
+
+    show() {
+      this.fade?.cancel();
+      this.fade = null;
+      this.root.showPopover();
+      this.root.animate(
+        [{ opacity: 0, transform: "scale(0.85)" }, { opacity: 1, transform: "scale(1)" }],
+        { duration: CHIP_FADE_MS, easing: CHIP_FADE_EASE }
+      );
+    },
+
+    hide() {
+      if (this.fade) {
+        return;
+      }
+      this.fade = this.root.animate(
+        [{ opacity: 1, transform: "scale(1)" }, { opacity: 0, transform: "scale(0.85)" }],
+        { duration: CHIP_FADE_MS, easing: CHIP_FADE_EASE, fill: "forwards" }
+      );
+      this.fade.finished.then(() => {
+        this.fade = null;
+        this.root.hidePopover();
+        this.root.getAnimations().forEach(a => a.cancel());
+      }, () => {});
+    },
+  };
+  spinner.init();
+
+  // Firefox only reads a keyset when it's inserted, so re-insert it.
+  keyset.parentNode.insertBefore(keyset, keyset.nextSibling);
+})();

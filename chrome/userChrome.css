@@ -1,0 +1,377 @@
+/* Firefox UI tweaks. Symlinked into the profile as chrome/. */
+
+/* --- Shared frosted-glass look (URL box, suggestions, tab switcher) --- */
+:root {
+  --glass-radius: 12px;
+  --glass-tint: light-dark(rgb(255 255 255 / 0.55), rgb(28 27 34 / 0.55));
+  /* On dark glass the white sheen and edge are toned down to stay subtle. */
+  --glass-sheen: linear-gradient(to bottom,
+    light-dark(rgb(255 255 255 / 0.18), rgb(255 255 255 / 0.08)),
+    light-dark(rgb(255 255 255 / 0.03), rgb(255 255 255 / 0.01)));
+  --glass-blur: blur(20px) saturate(220%);
+  --glass-edge: 1px solid light-dark(rgb(255 255 255 / 0.25), rgb(255 255 255 / 0.12));
+}
+
+/* --- No separator line above the page (it sat under the toolbars, which
+   are gone, so it showed as a line along the top of every page) --- */
+.browserContainer {
+  border-top: none !important;
+}
+
+/* --- Toolbar buttons --- */
+#back-button,
+#forward-button,
+#reload-button,
+#stop-button,
+#stop-reload-button,
+#ipprotection-button,
+#fxa-toolbar-menu-button,
+#unified-extensions-button,
+#sidebar-button {
+  display: none !important;
+}
+
+/* --- Sidebar: gone entirely (panel, launcher, splitters, menu entries) --- */
+#sidebar-box,
+#sidebar-main,
+#sidebar-splitter,
+#sidebar-launcher-splitter,
+#viewSidebarMenuMenu,
+#menu_bookmarksSidebar,
+#menu_historySidebar,
+#context-ask-chat,
+#placesContext_open\:sidebar {
+  display: none !important;
+}
+
+/* --- "List all tabs" (search & manage tabs) button --- */
+#alltabs-button {
+  display: none !important;
+}
+
+/* --- Window controls (GTK close/min/max drawn in the tab bar) --- */
+.titlebar-buttonbox-container,
+.titlebar-spacer {
+  display: none !important;
+}
+
+/* --- URL bar spans the whole nav bar --- */
+#urlbar-container {
+  flex: 1 !important;
+  max-width: none !important;
+  margin-inline: 0 !important;
+}
+
+/* --- URL bar: bookmark star (no pref exists to disable it) and PiP button --- */
+#star-button-box,
+#picture-in-picture-button {
+  display: none !important;
+}
+
+/* --- App menu (hamburger) button --- */
+#PanelUI-button {
+  display: none !important;
+}
+
+/* --- Nav bar (URL bar): a floating glass box in the middle of the window,
+   invisible until focused (Ctrl+/ or Ctrl+L). It stays focusable while
+   invisible (opacity, not display:none) and overlays the page. --- */
+/* Firefox stacks the page (z-index 2) above the toolbox (z-index 0), which
+   would paint the fixed nav bar underneath the page. */
+#navigator-toolbox {
+  z-index: 3 !important;
+}
+#nav-bar {
+  position: fixed !important;
+  top: 35% !important;
+  inset-inline: 0 !important;
+  margin-inline: auto !important;
+  width: min(720px, 80vw) !important;
+  z-index: 100 !important;
+  padding: 0 !important;
+  border: var(--glass-edge) !important;
+  border-radius: var(--glass-radius) !important;
+  background-color: var(--glass-tint) !important;
+  background-image: var(--glass-sheen) !important;
+  backdrop-filter: var(--glass-blur) !important;
+  box-shadow: 0 12px 40px rgb(0 0 0 / 0.3) !important;
+}
+#nav-bar:not(:focus-within):not(:has(#urlbar[popover-open])) {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+/* While suggestions are open, the box and the list below it form one panel. */
+#nav-bar:has(#urlbar[popover-open]) {
+  border-bottom-color: transparent !important;
+  border-end-start-radius: 0 !important;
+  border-end-end-radius: 0 !important;
+}
+
+/* --- URL bar: no search engine button (Google icon) on the left --- */
+#urlbar .searchmode-switcher {
+  display: none !important;
+}
+
+/* --- URL bar: no "Search with Google or enter address" placeholder --- */
+#urlbar .urlbar-input::placeholder {
+  color: transparent !important;
+  opacity: 0 !important;
+}
+
+/* --- URL bar inside the box: no rounding, border or focus highlight of its
+   own (the box is the surface), text starting near the left edge. Firefox's
+   urlbar.css draws everything from these variables, so overriding them covers
+   the closed and open states. --- */
+#urlbar-container {
+  padding: 0 !important;
+  margin: 0 !important;
+}
+#urlbar {
+  --urlbar-border-radius: 0px !important;
+  --urlbar-background-border-radius: 0px !important;
+  --urlbar-background-border-top-radius-open: 0px !important;
+  --urlbar-background-overhang-open: 0px !important;
+  --urlbar-input-growth-open-block: 0px !important;
+  --urlbar-input-growth-open-inline: 0px !important;
+  --urlbar-background-border: none !important;
+  --urlbar-background-border-focused: none !important;
+  --urlbar-background-border-open: none !important;
+  --urlbar-background-outline-focused: none !important;
+  --urlbar-background-box-shadow-open: none !important;
+  --urlbar-input-container-border: none !important;
+  --urlbar-input-container-outline-open: none !important;
+  --urlbar-input-container-outline-open-focused: none !important;
+  --urlbarview-margin-inline: 0px !important;
+  --urlbarview-margin-block: 0px !important;
+}
+#urlbar .urlbar-background {
+  background-color: transparent !important;
+}
+#urlbar .urlbar-input-container {
+  padding-inline: 12px !important;
+}
+
+/* --- Suggestions list: drops down from the box, same glass, rounded bottom.
+   Firefox paints the list's surface on .urlbarView-background, behind the rows. */
+#urlbar > .urlbarView > .urlbarView-background {
+  inset-inline: -1px !important; /* line up with the box's 1px border */
+  background-color: var(--glass-tint) !important;
+  background-image: none !important;
+  backdrop-filter: var(--glass-blur) !important;
+  border: var(--glass-edge) !important;
+  border-top: none !important;
+  border-radius: 0 0 var(--glass-radius) var(--glass-radius) !important;
+  box-shadow: 0 12px 40px rgb(0 0 0 / 0.3) !important;
+}
+
+/* --- Tab bar: completely hidden (tabs are reached with Ctrl+Tab) --- */
+#TabsToolbar {
+  visibility: collapse !important;
+}
+
+/* --- Tab switcher (hold Ctrl+Tab), built by userChrome.js ---
+   A full-window popover: tab icons in a column at each edge, a preview of the
+   selected tab in the middle. */
+.custom-tab-switcher {
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 24px;
+  box-sizing: border-box;
+  border: none;
+  outline: none;
+  overflow: hidden;
+  color: light-dark(#15141a, #fbfbfe);
+  background: rgb(0 0 0 / 0.25);
+  backdrop-filter: blur(6px);
+
+  &:popover-open {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
+    gap: 24px;
+  }
+}
+.custom-tab-switcher-column {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 100%;
+  overflow-y: auto;
+  padding: 8px;
+  border: var(--glass-edge);
+  border-radius: var(--glass-radius);
+  background-color: var(--glass-tint);
+  background-image: var(--glass-sheen);
+  backdrop-filter: var(--glass-blur);
+
+  &:empty {
+    visibility: hidden;
+  }
+}
+.custom-tab-switcher-tile {
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+
+  > img {
+    width: 24px;
+    height: 24px;
+  }
+  &.selected {
+    background: light-dark(rgb(255 255 255 / 0.35), rgb(255 255 255 / 0.15));
+    outline: 2px solid AccentColor;
+  }
+}
+.custom-tab-switcher-center {
+  justify-self: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+  border: var(--glass-edge);
+  border-radius: var(--glass-radius);
+  background-color: var(--glass-tint);
+  background-image: var(--glass-sheen);
+  backdrop-filter: var(--glass-blur);
+}
+.custom-tab-switcher-preview {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 8px;
+  background: rgb(0 0 0 / 0.15);
+
+  > canvas {
+    width: 100%;
+    height: 100%;
+  }
+  > img {
+    width: 64px;
+    height: 64px;
+  }
+}
+.custom-tab-switcher-title {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+}
+
+/* --- Tab-switch indicator: glass chip in the top-left corner. The icon
+   morphs from the old tab to the new one, the chip widens to reveal the
+   title, then narrows back and fades out. Built by userChrome.js, which sets
+   the width (in px, so it can transition). --- */
+.custom-tab-chip {
+  inset: 16px auto auto 16px;
+  width: 48px;
+  height: 48px;
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  overflow: hidden;
+  pointer-events: none;
+  color: light-dark(#15141a, #fbfbfe);
+  border: var(--glass-edge);
+  border-radius: var(--glass-radius);
+  /* Lighter and blurrier than the shared glass. */
+  background-color: light-dark(rgb(255 255 255 / 0.3), rgb(28 27 34 / 0.3));
+  background-image: var(--glass-sheen);
+  backdrop-filter: blur(32px) saturate(220%);
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.25);
+  transform-origin: left center;
+  /* Fading in and out is animated by userChrome.js. */
+  transition: width 300ms cubic-bezier(0.2, 0, 0, 1);
+
+  &:popover-open {
+    display: flex;
+    align-items: center;
+  }
+}
+.custom-tab-chip-icon {
+  flex: none;
+  width: 46px;
+  height: 46px;
+  display: grid;
+
+  > img {
+    grid-area: 1 / 1;
+    place-self: center;
+    width: 24px;
+    height: 24px;
+  }
+}
+.custom-tab-chip-title {
+  flex: none;
+  max-width: 260px;
+  padding-inline-end: 14px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  opacity: 0;
+  transition: opacity 200ms ease;
+
+  &.shown {
+    opacity: 1;
+    transition-delay: 100ms;
+  }
+}
+
+/* --- Loading indicator: glass circle in the top-right corner with a spinning
+   accent arc, shown while the current tab loads. Shown/hidden (with a fade)
+   by userChrome.js. --- */
+.custom-load-spinner {
+  inset: 16px 16px auto auto;
+  width: 48px;
+  height: 48px;
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  overflow: visible;
+  pointer-events: none;
+  border: var(--glass-edge);
+  border-radius: 50%;
+  background-color: light-dark(rgb(255 255 255 / 0.3), rgb(28 27 34 / 0.3));
+  background-image: var(--glass-sheen);
+  backdrop-filter: blur(32px) saturate(220%);
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.25);
+
+  &:popover-open {
+    display: grid;
+    place-items: center;
+  }
+  &::after {
+    content: "";
+    width: 22px;
+    height: 22px;
+    box-sizing: border-box;
+    border-radius: 50%;
+    border: 3px solid color-mix(in srgb, AccentColor 25%, transparent);
+    border-top-color: AccentColor;
+    animation: custom-spin 0.8s linear infinite;
+  }
+}
+@keyframes custom-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+/* --- Firefox's own icons (the fallback globe) are drawn in the text colour
+   so they show on dark glass; real site favicons are unaffected. --- */
+.custom-tab-switcher img,
+.custom-tab-chip img {
+  -moz-context-properties: fill;
+  fill: currentColor;
+}
