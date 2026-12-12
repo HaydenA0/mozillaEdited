@@ -35,6 +35,38 @@ function paints(e, cs) {
     cs.filter != "none" || cs.backdropFilter != "none" || ["canvas", "video", "img"].includes(e.localName);
 }
 
+// The structure of the first two video cards in each kind of list (search,
+// recommendations, Home): names, classes, custom-* attributes, whether each
+// part is hidden, and what kind of text it holds. Never the text itself.
+function textKind(text) {
+  return /\b(views?|watching)\b|^[\d.,]+\s*[kmb]?$/i.test(text) ? "views"
+    : /\b(ago|streamed|premiered)\b/i.test(text) ? "date" : "text";
+}
+function outline(e, depth = 0) {
+  let node = { el: name(e) };
+  let custom = [...e.attributes].filter(a => a.name.startsWith("custom")).map(a => a.name);
+  if (custom.length) node.custom = custom.join(" ");
+  let cs = getComputedStyle(e);
+  if (cs.display == "none") node.hidden = true;
+  let own = [...e.childNodes].filter(n => n.nodeType == 3 && n.textContent.trim()).map(n => n.textContent.trim());
+  if (own.length) node.text = own.map(t => textKind(t) + ":" + t.length).join(",");
+  if (depth < 14 && e.children.length) node.kids = [...e.children].slice(0, 10).map(c => outline(c, depth + 1));
+  return node;
+}
+function cardOutlines() {
+  let lists = {
+    search: "ytd-search ytd-video-renderer, ytd-search yt-lockup-view-model",
+    recommendations: "#related yt-lockup-view-model, #related ytd-compact-video-renderer, #secondary yt-lockup-view-model",
+    home: "ytd-browse ytd-rich-item-renderer",
+  };
+  let found = {};
+  for (let [list, selector] of Object.entries(lists)) {
+    let cards = [...document.querySelectorAll(selector)].slice(0, 2);
+    if (cards.length) found[list] = cards.map(c => ({ parents: describe(c, getComputedStyle(c), c.getBoundingClientRect()).parents, card: outline(c) }));
+  }
+  return found;
+}
+
 document.addEventListener("keydown", event => {
   if (!(event.altKey && event.shiftKey && event.code == "KeyD")) {
     return;
@@ -66,8 +98,9 @@ document.addEventListener("keydown", event => {
     data: {
       url: location.origin + location.pathname,
       viewport: [innerWidth, innerHeight, Math.round(scrollY)],
-      htmlAttributes: [...document.documentElement.attributes].map(a => a.name),
+      htmlAttributes: [...document.documentElement.attributes].map(a => a.name + "=" + a.value.slice(0, 20)),
       points,
+      cards: cardOutlines(),
     },
   });
 });
