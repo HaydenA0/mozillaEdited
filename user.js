@@ -51,3 +51,9 @@ user_pref("ui.systemUsesDarkTheme", 1);
 // --- Downloads: don't pop open Firefox's downloads panel (its button lives in
 // the hidden URL bar); userChrome.js shows a progress chip instead ---
 user_pref("browser.download.alwaysOpenPanel", false);
+
+// --- Selection magnifier: turns on the page side of Firefox's selection
+// shortcuts, which reports mouse selections to the browser window.
+// userChrome.js takes those reports for its magnifier bubble; Firefox's own
+// AI selection menu never shows (and browser.ml.chat.enabled stays off) ---
+user_pref("browser.ml.chat.shortcuts", true);

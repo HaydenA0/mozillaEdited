@@ -652,3 +652,31 @@ menupopup {
   color: inherit;
 }
 
+/* --- Selection magnifier: selected page text, a bit larger, in a glass bar
+   laid over the selection. Positioned by userChrome.js. Snug padding so it
+   reads as the text itself grown. --- */
+.custom-selection-magnifier {
+  inset: auto;
+  margin: 0;
+  max-width: min(680px, 80vw);
+  padding: 6px 14px;
+  box-sizing: border-box;
+  overflow: hidden;
+  pointer-events: none;
+  line-height: 1.35;
+  color: light-dark(#15141a, #fbfbfe);
+  border: var(--glass-edge);
+  border-radius: var(--glass-radius);
+  background-color: light-dark(rgb(255 255 255 / 0.3), rgb(28 27 34 / 0.3));
+  background-image: var(--glass-sheen);
+  backdrop-filter: blur(32px) saturate(220%);
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.25);
+
+  &:popover-open {
+    /* At most 4 lines; longer selections end in an ellipsis. */
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 4;
+  }
+}
+
