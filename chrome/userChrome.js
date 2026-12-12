@@ -1176,6 +1176,25 @@
   };
   bgChip.init();
 
+  // ---- Local Markdown files: rendered too ----------------------------------
+  // The extension renders .md links (chrome/extension/markdown.js), but
+  // extensions can't reach local file:// pages. For those, the same renderer
+  // is injected into the tab as a frame script when it lands on a .md file.
+  let markdownSource = null;
+  async function renderLocalMarkdown(browser) {
+    markdownSource ??= await (await fetch("resource://userchrome/extension/markdown.js")).text();
+    browser.messageManager.loadFrameScript(
+      "data:application/javascript;charset=utf-8," + encodeURIComponent(markdownSource), false);
+  }
+  gBrowser.addTabsProgressListener({
+    onLocationChange(browser, webProgress, request, location) {
+      if (webProgress.isTopLevel && location.schemeIs("file") &&
+          /\.(md|markdown|mdown|mkd)(?:[?#]|$)/i.test(location.spec)) {
+        renderLocalMarkdown(browser).catch(e => console.error("markdown:", e));
+      }
+    },
+  });
+
   // Firefox only reads a keyset when it's inserted, so re-insert it.
   keyset.parentNode.insertBefore(keyset, keyset.nextSibling);
 })();

@@ -26,6 +26,17 @@
         "debug.js"
       ],
       "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "file:///*",
+        "*://*/*.md",
+        "*://*/*.markdown"
+      ],
+      "js": [
+        "markdown.js"
+      ],
+      "run_at": "document_end"
     }
   ],
   "permissions": [
