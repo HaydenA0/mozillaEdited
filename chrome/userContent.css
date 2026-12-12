@@ -127,6 +127,7 @@
   #masthead-container:not(:hover, [custom-show]) {
     background: transparent !important;
     backdrop-filter: none !important;
+
     ytd-masthead {
       opacity: 0 !important;
     }
