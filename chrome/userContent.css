@@ -1,0 +1,11 @@
+/* Web page tweaks. Symlinked into the profile as chrome/, next to
+   userChrome.css. Rules here lose to a site's own styles, so sites that pick
+   their own colours keep them. */
+
+/* --- Text selection: translucent silver instead of system blue. Neutral so
+   it shows on both dark and light pages (many sites have no dark mode). --- */
+::selection {
+  background-color: rgb(160 160 175 / 0.4);
+  color: inherit;
+}
+

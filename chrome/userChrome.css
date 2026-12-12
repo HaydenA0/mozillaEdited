@@ -645,3 +645,10 @@ menupopup {
   }
 }
 
+/* --- Text selection: translucent silver instead of system blue (same as
+   web pages, see userContent.css) --- */
+::selection {
+  background-color: rgb(160 160 175 / 0.4);
+  color: inherit;
+}
+
