@@ -1157,6 +1157,25 @@
   };
   zoomChip.init();
 
+  // ---- Shift+click opens a background tab -----------------------------------
+  // Firefox opens Shift+clicked links in a new window. Its single "where does
+  // this click open" function is shared by all windows, so wrap it once:
+  // a plain Shift+click becomes a background tab (browser.tabs.loadInBackground
+  // in user.js). Ctrl/middle-click and their Shift variants are unchanged.
+  const { BrowserUtils } = ChromeUtils.importESModule("resource://gre/modules/BrowserUtils.sys.mjs");
+  if (!BrowserUtils.customShiftClickHooked) {
+    BrowserUtils.customShiftClickHooked = true;
+    let whereToOpenLink = BrowserUtils.whereToOpenLink.bind(BrowserUtils);
+    BrowserUtils.whereToOpenLink = (e, ignoreButton, ignoreAlt) => {
+      let where = whereToOpenLink(e, ignoreButton, ignoreAlt);
+      let root = e && BrowserUtils.getRootEvent(e);
+      if (where == "window" && root?.shiftKey && (ignoreButton || root.button != 1)) {
+        return "tab";
+      }
+      return where;
+    };
+  }
+
   // Firefox only reads a keyset when it's inserted, so re-insert it.
   keyset.parentNode.insertBefore(keyset, keyset.nextSibling);
 })();

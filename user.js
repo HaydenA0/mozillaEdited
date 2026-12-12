@@ -69,3 +69,7 @@ user_pref("ui.scrollbarFadeBeginDelay", 150);
 user_pref("ui.scrollbarFadeDuration", 450);
 // Slim scrollbar: a few pixels wide (0 = Firefox's default size).
 user_pref("widget.non-native-theme.scrollbar.size.override", 5);
+
+// --- Shift+click opens links in a background tab (userChrome.js turns
+// Firefox's "new window" into "tab"; this keeps such tabs in the background) ---
+user_pref("browser.tabs.loadInBackground", true);
