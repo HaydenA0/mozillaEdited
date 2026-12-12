@@ -686,3 +686,37 @@ menupopup {
   scrollbar-color: light-dark(rgb(0 0 0 / 0.3), rgb(255 255 255 / 0.3)) transparent;
 }
 
+/* --- Speaker badges in the tab switcher (playing / muted / blocked) --- */
+.custom-tab-switcher-tile {
+  position: relative;
+}
+.custom-tab-switcher-sound {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  width: 16px !important;
+  height: 16px !important;
+  padding: 2px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  background: light-dark(rgb(255 255 255 / 0.85), rgb(28 27 34 / 0.85));
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.3);
+  cursor: pointer;
+  transition: transform 150ms ease;
+
+  &:hover {
+    transform: scale(1.25);
+  }
+}
+.custom-tab-switcher-title.has-sound::before {
+  content: "";
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  margin-inline-end: 6px;
+  vertical-align: -2px;
+  background: var(--sound-icon) center / contain no-repeat;
+  -moz-context-properties: fill;
+  fill: currentColor;
+}
+

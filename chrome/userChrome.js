@@ -183,6 +183,21 @@
     return anim;
   }
 
+  // Speaker badge for a tab: playing, muted, or autoplay-blocked; else null.
+  const SOUND_ICONS = {
+    muted: "chrome://browser/skin/tabbrowser/tab-audio-muted-small.svg",
+    "activemedia-blocked": "chrome://browser/skin/tabbrowser/tab-audio-blocked-small.svg",
+    soundplaying: "chrome://browser/skin/tabbrowser/tab-audio-playing-small.svg",
+  };
+  function soundIcon(tab) {
+    for (let [attr, icon] of Object.entries(SOUND_ICONS)) {
+      if (tab.hasAttribute(attr)) {
+        return icon;
+      }
+    }
+    return null;
+  }
+
   // We handle Ctrl+Tab ourselves; stop the tab box from doing it too.
   gBrowser.tabbox.handleCtrlTab = false;
 
@@ -228,6 +243,7 @@
         let id = tabIdentity(tab);
         let img = iconImg(id.icon);
         tile.appendChild(img);
+        this.updateSound(tile, tab);
         tile.title = id.title;
         historyIdentity(id).then(found => {
           if (found.icon) {
@@ -268,6 +284,34 @@
       this.select((current + this.dir + n) % n);
     },
 
+    // Show, swap or drop a tile's speaker badge (and the title's, if selected).
+    updateSound(tile, tab) {
+      let src = soundIcon(tab);
+      let badge = tile.querySelector(".custom-tab-switcher-sound");
+      if (!src) {
+        badge?.remove();
+      } else if (badge) {
+        badge.src = src;
+      } else {
+        badge = iconImg(src);
+        badge.className = "custom-tab-switcher-sound";
+        // Clicking the badge mutes/unmutes that tab instead of switching to it.
+        badge.addEventListener("click", e => {
+          e.stopPropagation();
+          tab.toggleMuteAudio();
+        });
+        tile.appendChild(badge);
+      }
+      if (this.state == "open" && this.tabs[this.index] == tab) {
+        this.title.classList.toggle("has-sound", !!src);
+        this.title.style.setProperty("--sound-icon", src ? `url("${src}")` : "none");
+      }
+    },
+
+    toggleMute() {
+      this.tabs[this.index]?.toggleMuteAudio();
+    },
+
     step(delta) {
       let n = this.tabs.length;
       this.select((this.index + delta + n) % n);
@@ -289,6 +333,7 @@
       let tab = this.tabs[i];
       let id = tabIdentity(tab);
       this.title.textContent = id.title;
+      this.updateSound(tile, tab);
       historyIdentity(id).then(found => {
         if (found.title && this.state == "open" && this.tabs[this.index] == tab) {
           this.title.textContent = found.title;
@@ -387,6 +432,13 @@
         }
         switcher.closeSelected();
         break;
+      case "m":
+      case "M":
+        if (e.ctrlKey || e.altKey) {
+          return;
+        }
+        switcher.toggleMute();
+        break;
       case "Enter": switcher.commit(); break;
       case "ArrowUp": switcher.step(-1); break;
       case "ArrowDown": switcher.step(1); break;
@@ -413,6 +465,14 @@
       switcher.close();
     }
   }));
+  // Sound starting, stopping or muting while the switcher is open.
+  gBrowser.tabContainer.addEventListener("TabAttrModified", e => {
+    let i = switcher.tabs.indexOf(e.target);
+    if (switcher.state == "open" && i != -1 &&
+        e.detail.changed.some(a => a in SOUND_ICONS)) {
+      switcher.updateSound(switcher.tiles[i], e.target);
+    }
+  });
   // The closing tab is still listed while TabClose runs, so refresh after it.
   for (let type of ["TabClose", "TabOpen"]) {
     gBrowser.tabContainer.addEventListener(type, () => setTimeout(() => switcher.refresh()));
