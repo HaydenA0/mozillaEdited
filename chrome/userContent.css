@@ -118,9 +118,22 @@
   #masthead-container ytd-masthead #background {
     background: transparent !important;
   }
+  /* While tucked away only an invisible 8px strip is left to catch the
+     mouse: the contents (e.g. the red logo) and the glass fade out, so
+     nothing peeks out at the top edge. */
+  #masthead-container ytd-masthead {
+    transition: opacity 200ms ease !important;
+  }
+  #masthead-container:not(:hover, [custom-show]) {
+    background: transparent !important;
+    backdrop-filter: none !important;
+    ytd-masthead {
+      opacity: 0 !important;
+    }
+  }
 
-  /* --- No channel icons: next to titles in the grid and search results,
-     and under the player --- */
+  /* --- No channel icons next to titles in the grid and search results (the
+     watch page keeps its channel picture, squared: see below) --- */
   ytd-rich-item-renderer #avatar-container,
   ytd-rich-item-renderer #avatar-link,
   ytd-video-renderer #channel-thumbnail,
