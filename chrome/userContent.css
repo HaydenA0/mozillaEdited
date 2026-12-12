@@ -696,4 +696,66 @@
   #movie_player :is([class*="ytp-fullscreen-grid"], [class*="ytp-fullerscreen"]) {
     display: none !important;
   }
+
+  /* --- Watch page layout: the player area is the whole window (theatre
+     mode, switched on by youtube.js, stretched to full height); YouTube fits
+     the video in it, centred, and the space around the picture is
+     see-through so only the blurred background shows. Scrolling down: the
+     info, then the recommendations as a grid instead of a side column. --- */
+  /* A margin all round (at least 20px, 2.6% of the window height), so the
+     blurred background shows clearly on every side; together the player
+     area and its margins are exactly one window tall. Applied to the outer
+     box only: YouTube nests #player-full-bleed-container inside
+     #full-bleed-container, and margins on both pushed the video past the
+     bottom edge. The inner box just fills the outer one. */
+  ytd-watch-flexy[theater] #full-bleed-container #player-full-bleed-container {
+    width: 100% !important;
+    height: 100% !important;
+    max-height: none !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+  }
+  ytd-watch-flexy[theater] :is(#full-bleed-container, #player-full-bleed-container:not(#full-bleed-container *)) {
+    --watch-gap: max(20px, 2.6vh);
+    width: calc(100% - 2 * var(--watch-gap)) !important;
+    height: calc(100vh - 2 * var(--watch-gap)) !important;
+    max-height: none !important;
+    min-height: 0 !important;
+    margin: var(--watch-gap) auto !important;
+    background: transparent !important;
+  }
+  ytd-watch-flexy :is(#player-container, ytd-player, #container.ytd-player, #movie_player, .html5-video-container) {
+    background: transparent !important;
+  }
+  ytd-watch-flexy #columns {
+    flex-direction: column !important;
+    max-width: none !important;
+  }
+  ytd-watch-flexy :is(#primary, #secondary) {
+    width: 100% !important;
+    max-width: none !important;
+    min-width: 0 !important;
+    margin: 0 !important;
+  }
+  ytd-watch-flexy #secondary {
+    padding: 24px !important;
+    box-sizing: border-box !important;
+  }
+  ytd-watch-flexy #related ytd-item-section-renderer > #contents {
+    display: grid !important;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)) !important;
+    gap: 28px 16px !important;
+  }
+  ytd-watch-flexy #related ytd-continuation-item-renderer {
+    grid-column: 1 / -1 !important;
+  }
+  /* Cards stack thumbnail over text, like Home. */
+  ytd-watch-flexy #related :is([class*="LockupViewModelHost"], ytd-compact-video-renderer #dismissible) {
+    flex-direction: column !important;
+  }
+  ytd-watch-flexy #related :is([class*="LockupViewModelContentImage"], ytd-compact-video-renderer #thumbnail) {
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 0 10px !important;
+  }
 }

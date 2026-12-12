@@ -471,3 +471,23 @@ window.addEventListener("wheel", event => {
     event.stopImmediatePropagation();
   }
 }, { capture: true, passive: true });
+
+// ---- Watch page: the video takes the whole window ----------------------------
+// Theatre mode gives the full-width player area that YouTube sizes the video
+// in; userContent.css stretches it to the full window height and stacks the
+// info and recommendations below. Switched on once per video if it's off
+// (YouTube then remembers it). The theatre button itself is hidden.
+let theatreTried = null;
+function ensureTheatre() {
+  let flexy = document.querySelector("ytd-watch-flexy");
+  let id = new URLSearchParams(location.search).get("v");
+  if (location.pathname != "/watch" || !flexy || flexy.hasAttribute("theater") || theatreTried == id) {
+    return;
+  }
+  let button = document.querySelector(".ytp-size-button");
+  if (button) {
+    theatreTried = id;
+    button.click();
+  }
+}
+setInterval(ensureTheatre, 1000);
