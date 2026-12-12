@@ -109,7 +109,10 @@
     if (isWeb(label)) {
       return [label];
     }
-    return looksLikeAddress(label) ? ["https://" + label, "http://" + label] : [];
+    // A label starting with another scheme (data:, about:, ...) isn't a web
+    // address without its scheme; "host:port" still is.
+    let otherScheme = /^[a-z][a-z0-9+.-]*:(?!\d)/i.test(label);
+    return looksLikeAddress(label) && !otherScheme ? ["https://" + label, "http://" + label] : [];
   }
   function labelIsAddress(label, url) {
     let bare = s => s.replace(/^[a-z]+:\/\//i, "").replace(/^www\./, "");
