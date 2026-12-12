@@ -105,7 +105,7 @@
     transform: translateY(calc(-100% + 8px)) !important;
     transition: transform 250ms cubic-bezier(0.4, 0, 0.2, 1) 150ms !important;
     background: rgb(15 15 15 / 0.55) !important;
-    backdrop-filter: blur(20px) saturate(220%) !important;
+    backdrop-filter: blur(12px) saturate(220%) !important;
   }
   /* Shown while hovered, or while youtube.js marks it [custom-show] (search
      box in active use; cleared again automatically). */
@@ -182,7 +182,7 @@
       z-index: -1 !important;
       border-radius: 24px !important;
       background: var(--custom-glow, none) center / cover no-repeat !important;
-      filter: blur(40px) saturate(1.8) !important;
+      filter: blur(28px) saturate(1.8) !important;
       opacity: 0 !important;
       transition: opacity 350ms ease !important;
       pointer-events: none !important;

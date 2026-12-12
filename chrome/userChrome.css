@@ -8,7 +8,12 @@
   --glass-sheen: linear-gradient(to bottom,
     light-dark(rgb(255 255 255 / 0.18), rgb(255 255 255 / 0.08)),
     light-dark(rgb(255 255 255 / 0.03), rgb(255 255 255 / 0.01)));
-  --glass-blur: blur(20px) saturate(220%);
+  /* Blur strengths kept moderate: Firefox runs on the laptop's small Intel
+     GPU (the NVIDIA one can't reach the built-in screen), and big blurs are
+     the most expensive thing it draws. The light variant is for the small
+     chips and popups. */
+  --glass-blur: blur(12px) saturate(220%);
+  --glass-blur-light: blur(18px) saturate(220%);
   --glass-edge: 1px solid light-dark(rgb(255 255 255 / 0.25), rgb(255 255 255 / 0.12));
 }
 
@@ -288,7 +293,7 @@
   /* Lighter and blurrier than the shared glass. */
   background-color: light-dark(rgb(255 255 255 / 0.3), rgb(28 27 34 / 0.3));
   background-image: var(--glass-sheen);
-  backdrop-filter: blur(32px) saturate(220%);
+  backdrop-filter: var(--glass-blur-light);
   box-shadow: 0 6px 20px rgb(0 0 0 / 0.25);
   transform-origin: left center;
   /* Fading in and out is animated by userChrome.js. */
@@ -374,7 +379,7 @@
   border-radius: 50%;
   background-color: light-dark(rgb(255 255 255 / 0.3), rgb(28 27 34 / 0.3));
   background-image: var(--glass-sheen);
-  backdrop-filter: blur(32px) saturate(220%);
+  backdrop-filter: var(--glass-blur-light);
   box-shadow: 0 6px 20px rgb(0 0 0 / 0.25);
 
   &:popover-open {
@@ -422,7 +427,7 @@
   border-radius: var(--glass-radius);
   background-color: light-dark(rgb(255 255 255 / 0.3), rgb(28 27 34 / 0.3));
   background-image: var(--glass-sheen);
-  backdrop-filter: blur(32px) saturate(220%);
+  backdrop-filter: var(--glass-blur-light);
   box-shadow: 0 6px 20px rgb(0 0 0 / 0.25);
 
   img {
@@ -670,7 +675,7 @@ menupopup {
   border-radius: var(--glass-radius);
   background-color: light-dark(rgb(255 255 255 / 0.3), rgb(28 27 34 / 0.3));
   background-image: var(--glass-sheen);
-  backdrop-filter: blur(32px) saturate(220%);
+  backdrop-filter: var(--glass-blur-light);
   box-shadow: 0 6px 20px rgb(0 0 0 / 0.25);
 
   &:popover-open {
@@ -758,7 +763,7 @@ panel[type="arrow"] {
   color: light-dark(#15141a, #fbfbfe) !important;
   background-color: light-dark(rgb(255 255 255 / 0.3), rgb(28 27 34 / 0.3)) !important;
   background-image: var(--glass-sheen) !important;
-  backdrop-filter: blur(32px) saturate(220%);
+  backdrop-filter: var(--glass-blur-light);
   box-shadow: 0 6px 20px rgb(0 0 0 / 0.25);
 }
 
