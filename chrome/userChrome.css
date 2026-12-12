@@ -720,3 +720,29 @@ menupopup {
   fill: currentColor;
 }
 
+/* --- Prompts that would point at the hidden URL bar open below this spot
+   (userChrome.js); same corner as the spinner. --- */
+.custom-prompt-anchor {
+  position: fixed;
+  top: 16px;
+  right: 16px;
+  width: 1px;
+  height: 52px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* --- Panels (prompts, bookmark panel, site info): glass look like menus --- */
+panel[type="arrow"] {
+  --panel-background-color: light-dark(rgb(250 250 252 / 0.82), rgb(28 27 34 / 0.82)) !important;
+  --panel-text-color: light-dark(#15141a, #fbfbfe) !important;
+  --panel-border-color: light-dark(rgb(255 255 255 / 0.5), rgb(255 255 255 / 0.12)) !important;
+  --panel-border-radius: var(--glass-radius) !important;
+  --panel-box-shadow-margin: 12px !important;
+  --panel-box-shadow: 0 6px 18px rgb(0 0 0 / 0.35) !important;
+
+  &::part(content) {
+    background-image: var(--glass-sheen) !important;
+  }
+}
+

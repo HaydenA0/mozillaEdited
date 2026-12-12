@@ -1073,6 +1073,25 @@
   };
   magnifier.init();
 
+  // ---- Prompts that point at the hidden URL bar -----------------------------
+  // Permission and password prompts, the Ctrl+D bookmark panel and the site
+  // info panels anchor to icons inside the URL bar. While the bar is hidden,
+  // open them under the top-right corner instead (below the spinner). When
+  // the bar is showing, they anchor to it as usual.
+  let promptAnchor = el("div", "custom-prompt-anchor");
+  document.body.appendChild(promptAnchor);
+  let openPopup = XULPopupElement.prototype.openPopup;
+  XULPopupElement.prototype.openPopup = function (anchor, options, ...rest) {
+    let navBar = document.getElementById("nav-bar");
+    if (anchor?.closest?.("#nav-bar") && !navBar.matches(":focus-within")) {
+      anchor = promptAnchor;
+      options = typeof options == "object" && options
+        ? { ...options, position: "bottomright topright" }
+        : "bottomright topright";
+    }
+    return openPopup.call(this, anchor, options, ...rest);
+  };
+
   // Firefox only reads a keyset when it's inserted, so re-insert it.
   keyset.parentNode.insertBefore(keyset, keyset.nextSibling);
 })();
