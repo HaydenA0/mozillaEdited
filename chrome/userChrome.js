@@ -1195,6 +1195,33 @@
     },
   });
 
+  // ---- Local dev pages get Ctrl+W first -----------------------------------
+  // Ctrl+W is a "reserved" key: it closes the tab whatever the page wants.
+  // Local dev apps (web terminals, editors) use it to delete a word, so on
+  // pages on this machine it's unreserved: when the page handles the key the
+  // tab stays open, and when it doesn't, Ctrl+W closes the tab as usual.
+  // Other sites still can't keep Ctrl+W from closing their tab.
+  const LOCAL_DEV_HOST = /^(localhost|.+\.localhost|.+\.test|127(\.\d{1,3}){3}|\[::1\]|0\.0\.0\.0)$/i;
+  function updateCloseKey() {
+    let closeKey = document.getElementById("key_close");
+    let uri = gBrowser.selectedBrowser.currentURI;
+    let local = /^https?$/.test(uri.scheme) && LOCAL_DEV_HOST.test(uri.hostPort.replace(/:\d+$/, ""));
+    let reserved = local ? "false" : "true";
+    if (closeKey && closeKey.getAttribute("reserved") != reserved) {
+      closeKey.setAttribute("reserved", reserved);
+      // Firefox reads a keyset's keys when it's inserted.
+      closeKey.parentNode.parentNode.insertBefore(closeKey.parentNode, closeKey.parentNode.nextSibling);
+    }
+  }
+  gBrowser.tabContainer.addEventListener("TabSelect", updateCloseKey);
+  gBrowser.addTabsProgressListener({
+    onLocationChange(browser, webProgress) {
+      if (webProgress.isTopLevel && browser == gBrowser.selectedBrowser) {
+        updateCloseKey();
+      }
+    },
+  });
+
   // Firefox only reads a keyset when it's inserted, so re-insert it.
   keyset.parentNode.insertBefore(keyset, keyset.nextSibling);
 })();
