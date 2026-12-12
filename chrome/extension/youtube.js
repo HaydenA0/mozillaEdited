@@ -254,9 +254,12 @@ function updateAmbient() {
   ctx.filter = "blur(2px) saturate(1.6)";
   ctx.globalAlpha = 0.35; // blend into the previous frame
   try {
-    ctx.drawImage(video, 0, 0, AMBIENT_W, AMBIENT_H);
+    // Drawn a little past the edges, so the blur has picture to sample there
+    // instead of empty canvas (which made the borders flicker).
+    ctx.drawImage(video, -4, -4, AMBIENT_W + 8, AMBIENT_H + 8);
   } catch (e) {
     // e.g. protected (DRM) videos can't be drawn; keep the last colours
   }
 }
 setInterval(updateAmbient, AMBIENT_EVERY_MS);
+
