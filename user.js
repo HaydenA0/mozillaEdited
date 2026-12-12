@@ -52,11 +52,9 @@ user_pref("ui.systemUsesDarkTheme", 1);
 // the hidden URL bar); userChrome.js shows a progress chip instead ---
 user_pref("browser.download.alwaysOpenPanel", false);
 
-// --- Selection magnifier: turns on the page side of Firefox's selection
-// shortcuts, which reports mouse selections to the browser window.
-// userChrome.js takes those reports for its magnifier bubble; Firefox's own
-// AI selection menu never shows (and browser.ml.chat.enabled stays off) ---
-user_pref("browser.ml.chat.shortcuts", true);
+// --- No AI selection shortcuts (Firefox's menu over selected text). Set
+// explicitly: an earlier version turned this on, and Firefox kept that. ---
+user_pref("browser.ml.chat.shortcuts", false);
 
 // --- Scrollbars: overlay style — hidden until you scroll or hover the
 // scrollbar edge, then a thin bar fades in over the page (colour set in
