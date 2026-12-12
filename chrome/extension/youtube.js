@@ -454,3 +454,20 @@ document.addEventListener("playing", event => {
   introDone = id;
   playIntro(player);
 }, true);
+
+// ---- Fullscreen: no "more videos" grid ----------------------------------------
+// The button and grid are hidden (userContent.css); this stops the two other
+// ways in, before YouTube's own handlers see them: the V key, and scrolling
+// over the video in fullscreen.
+const typing = target => target.closest?.("input, textarea, [contenteditable='true'], [contenteditable='']");
+window.addEventListener("keydown", event => {
+  if (location.pathname == "/watch" && event.key.toLowerCase() == "v" && !event.ctrlKey &&
+      !event.altKey && !event.metaKey && !typing(event.target)) {
+    event.stopImmediatePropagation();
+  }
+}, true);
+window.addEventListener("wheel", event => {
+  if (document.fullscreenElement && event.target.closest?.("#movie_player")) {
+    event.stopImmediatePropagation();
+  }
+}, { capture: true, passive: true });

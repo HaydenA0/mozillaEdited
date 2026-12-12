@@ -689,4 +689,11 @@
     height: 20px !important;
     background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 20'%3E%3Crect width='28' height='20' rx='5.5' fill='%23ff0033'/%3E%3Cpath d='M11.2 5.6v8.8l7.6-4.4z' fill='%23fff'/%3E%3C/svg%3E") center / contain no-repeat !important;
   }
+
+  /* --- Fullscreen: no "more videos" button or grid (youtube.js also blocks
+     V and scrolling, the other ways in). Only inside the player, since the
+     player itself gets classes with these names when the grid is open. --- */
+  #movie_player :is([class*="ytp-fullscreen-grid"], [class*="ytp-fullerscreen"]) {
+    display: none !important;
+  }
 }
