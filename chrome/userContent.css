@@ -595,4 +595,38 @@
     display: none !important;
   }
 
+  /* --- Cinematic opening title (chrome/extension/youtube.js): centred on the
+     video's frame over a soft darkening, uppercase, thin and widely spaced
+     with a glow; it then glides into the title strip at the top-left. --- */
+  .custom-intro {
+    position: absolute !important;
+    z-index: 61 !important;
+    left: var(--custom-video-left, 0px) !important;
+    top: var(--custom-video-top, 0px) !important;
+    width: var(--custom-video-width, 100%) !important;
+    height: var(--custom-video-height, 100%) !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    background: radial-gradient(ellipse at center, rgb(0 0 0 / 0.45), transparent 70%) !important;
+    pointer-events: none !important;
+  }
+  .custom-intro-text {
+    max-width: 80% !important;
+    text-align: center !important;
+    color: #fff !important;
+    font: 300 calc(var(--custom-video-width, 1000px) * 0.042) / 1.2 Roboto, Arial, sans-serif !important;
+    text-transform: uppercase !important;
+    letter-spacing: 0.22em !important;
+    text-shadow: 0 0 18px rgb(255 255 255 / 0.45), 0 2px 24px rgb(0 0 0 / 0.6) !important;
+  }
+  /* The title strip waits during the intro, then shows a moment after it
+     even if the controls are hidden. */
+  .custom-intro-active .custom-video-title {
+    opacity: 0 !important;
+  }
+  .custom-title-flash .custom-video-title {
+    opacity: 1 !important;
+  }
+
 }

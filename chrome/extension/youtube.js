@@ -347,3 +347,96 @@ setInterval(followVideoFrame, 500);
 window.addEventListener("resize", followVideoFrame);
 document.addEventListener("resize", followVideoFrame, true); // <video> gets a new size (quality/stream change)
 
+// ---- Watch page: a cinematic opening title -----------------------------------
+// When a video starts from the beginning and its title is short, the title
+// appears in the middle of the frame like a film's opening title (styles in
+// userContent.css), holds, then shrinks and glides to the title strip at the
+// top-left and crossfades into it. Once per video; not when resuming partway
+// or during an ad.
+const INTRO_MAX_CHARS = 40;
+
+// The opening title shows (and counts) a cleaned title: no (…) or […], only
+// what's before a "|", only what's after a " - " ("Artist - Song" -> "Song"),
+// and nothing from "feat."/"ft."/"featuring" on. Falls back to the full title
+// if nothing is left. The title strip keeps the full title.
+function cinematicTitle(raw) {
+  let title = raw.replace(/\([^)]*\)|\[[^\]]*\]|【[^】]*】/g, " ");
+  title = title.split(/[|｜]/)[0];
+  title = title.split(/\s[-–—]\s/).pop();
+  title = title.replace(/\s(feat\.?|ft\.?|featuring)\s.*$/i, "");
+  title = title.replace(/\s+/g, " ").trim();
+  return title || raw;
+}
+const INTRO_HOLD_MS = 2000;
+let introDone = null; // video id the intro last played for
+
+let introTitle = null; // the full title the last intro was for
+
+function playIntro(player, tries = 0) {
+  updateVideoTitle();
+  let title = currentTitle();
+  if (!title || title == introTitle) {
+    // Not known yet, or still the previous video's (the page title lags).
+    let video = player.querySelector("video.html5-main-video");
+    if (tries < 6 && video?.currentTime < 4) {
+      setTimeout(() => playIntro(player, tries + 1), 500);
+    }
+    return;
+  }
+  introTitle = title;
+  title = cinematicTitle(title);
+  if (title.length > INTRO_MAX_CHARS) {
+    return;
+  }
+  let intro = el("div", "custom-intro");
+  let text = el("span", "custom-intro-text", title);
+  intro.append(text);
+  player.append(intro);
+  player.classList.add("custom-intro-active");
+  let ease = "cubic-bezier(0.4, 0, 0.2, 1)";
+
+  text.animate(
+    [{ opacity: 0, letterSpacing: "0.45em", filter: "blur(10px)" },
+     { opacity: 1, letterSpacing: "0.22em", filter: "blur(0)" }],
+    { duration: 1100, easing: ease, fill: "forwards" }
+  );
+  intro.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 600, fill: "forwards" });
+
+  setTimeout(() => {
+    // Glide onto the title strip: from the big title's box to the small one's.
+    let from = text.getBoundingClientRect();
+    let to = videoTitle.firstElementChild.getBoundingClientRect();
+    let scale = to.height / from.height;
+    let dx = to.left - from.left;
+    let dy = to.top + to.height / 2 - (from.top + from.height / 2);
+    text.style.transformOrigin = "left center";
+    let glide = text.animate(
+      [{ transform: "none", opacity: 1 },
+       { transform: `translate(${dx}px, ${dy}px) scale(${scale})`, opacity: 0.6, offset: 0.8 },
+       { transform: `translate(${dx}px, ${dy}px) scale(${scale})`, opacity: 0 }],
+      { duration: 900, easing: ease, fill: "forwards" }
+    );
+    intro.animate([{ background: getComputedStyle(intro).background }, { background: "transparent" }],
+      { duration: 700, fill: "forwards" });
+    // The title strip shows through the end of the glide, then stays a moment.
+    setTimeout(() => {
+      player.classList.remove("custom-intro-active");
+      player.classList.add("custom-title-flash");
+      setTimeout(() => player.classList.remove("custom-title-flash"), 2500);
+    }, 600);
+    glide.finished.then(() => intro.remove(), () => intro.remove());
+  }, 1100 + INTRO_HOLD_MS);
+}
+
+// Media events don't bubble; listen while they pass the document.
+document.addEventListener("playing", event => {
+  let video = event.target;
+  let player = video.closest?.("#movie_player");
+  let id = new URLSearchParams(location.search).get("v");
+  if (location.pathname != "/watch" || !player || !video.matches("video.html5-main-video") ||
+      id == introDone || video.currentTime > 1.5 || player.classList.contains("ad-showing")) {
+    return;
+  }
+  introDone = id;
+  playIntro(player);
+}, true);
