@@ -77,4 +77,46 @@
     display: none !important;
   }
 
+  /* --- Search box: rounded on the right too, now the button is gone --- */
+  ytd-searchbox #container,
+  .ytSearchboxComponentInputBox {
+    border-radius: 40px !important;
+    border-right: 1px solid color-mix(in srgb, currentColor 20%, transparent) !important;
+  }
+
+  /* --- No space left where the tags were: the chip bar's header and the
+     frosted strip YouTube puts behind the top bar and chips --- */
+  ytd-rich-grid-renderer > #header,
+  ytd-feed-filter-chip-bar-renderer,
+  #frosted-glass {
+    display: none !important;
+  }
+
+  /* --- Top bar: slid away, so the page starts at the very top. Hovering
+     the top edge of the window (an 8px strip stays there to catch the
+     mouse) or pressing / to search slides it down over the page, as
+     glass. --- */
+  ytd-page-manager#page-manager {
+    margin-top: 0 !important;
+  }
+  /* Everything here needs !important: in userContent.css, plain rules lose
+     to the site's own CSS, and YouTube sets its own transform on this bar. */
+  #masthead-container {
+    transform: translateY(calc(-100% + 8px)) !important;
+    transition: transform 250ms cubic-bezier(0.4, 0, 0.2, 1) 150ms !important;
+    background: rgb(15 15 15 / 0.55) !important;
+    backdrop-filter: blur(20px) saturate(220%) !important;
+  }
+  /* Shown while hovered, or while youtube.js marks it [custom-show] (search
+     box in active use; cleared again automatically). */
+  #masthead-container:hover,
+  #masthead-container[custom-show] {
+    transform: none !important;
+    transition-delay: 0s !important;
+  }
+  #masthead-container ytd-masthead,
+  #masthead-container ytd-masthead #background {
+    background: transparent !important;
+  }
+
 }
