@@ -15,3 +15,66 @@
 :root {
   scrollbar-color: rgb(140 140 155 / 0.45) transparent;
 }
+
+/* ===================== YouTube ===================== */
+@-moz-document domain(youtube.com) {
+  /* --- Shorts: gone everywhere (shelves, single Shorts in feeds and
+     search, the Shorts tab on channels) --- */
+  ytd-rich-shelf-renderer[is-shorts],
+  ytd-rich-section-renderer:has(ytd-rich-shelf-renderer[is-shorts]),
+  ytd-reel-shelf-renderer,
+  grid-shelf-view-model,
+  ytd-rich-item-renderer:has(a[href^="/shorts/"]),
+  ytd-video-renderer:has(a[href^="/shorts/"]),
+  ytd-grid-video-renderer:has(a[href^="/shorts/"]),
+  ytd-compact-video-renderer:has(a[href^="/shorts/"]),
+  ytm-shorts-lockup-view-model,
+  ytm-shorts-lockup-view-model-v2,
+  yt-tab-shape[tab-title="Shorts"] {
+    display: none !important;
+  }
+
+  /* --- Side bar: the ☰ button, the full guide and the mini one
+     (Home / Shorts / Subscriptions / You) --- */
+  #guide-button,
+  tp-yt-app-drawer#guide,
+  ytd-mini-guide-renderer {
+    display: none !important;
+  }
+  /* ...and the videos take its space. */
+  ytd-app {
+    --ytd-mini-guide-width: 0px !important;
+    --app-drawer-width: 0px !important;
+  }
+  ytd-page-manager#page-manager {
+    margin-left: 0 !important;
+    margin-inline-start: 0 !important;
+  }
+
+  /* --- Tags: the chip bar (All / Music / Gaming...) on Home, search and
+     next to videos, and the #hashtags above video titles --- */
+  ytd-feed-filter-chip-bar-renderer,
+  yt-chip-cloud-renderer,
+  yt-related-chip-cloud-renderer,
+  #chips-wrapper,
+  ytd-watch-metadata #super-title,
+  ytd-video-primary-info-renderer .super-title {
+    display: none !important;
+  }
+  /* The chip bar left a gap above the Home grid. */
+  ytd-rich-grid-renderer {
+    --ytd-rich-grid-chips-bar-height: 0px !important;
+  }
+
+  /* --- Top bar: no magnifying glass (search button and the icon inside
+     the box), no microphone, no ⋮ menu. Your avatar stays. --- */
+  #search-icon-legacy,
+  ytd-searchbox #search-icon,
+  .ytSearchboxComponentSearchButton,
+  .ytSearchboxComponentInnerSearchIcon,
+  #voice-search-button,
+  ytd-masthead #end ytd-topbar-menu-button-renderer:not(:has(#avatar-btn)) {
+    display: none !important;
+  }
+
+}
