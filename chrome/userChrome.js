@@ -139,6 +139,50 @@
     return found;
   }
 
+  // ---- Site safety helpers -------------------------------------------------
+  const ICON_SECURE = "chrome://global/skin/icons/security.svg";
+  const ICON_INSECURE = "chrome://global/skin/icons/security-broken.svg";
+  const isLocalHost = host =>
+    host == "localhost" || host.endsWith(".localhost") || /^127\./.test(host) || host == "[::1]";
+  // { host, secure, insecure } for a web page, null otherwise. Local addresses
+  // are neither: there's nothing on the network to intercept.
+  function siteInfo(tab) {
+    let url;
+    try {
+      url = new URL(tabURLs(tab)[0]);
+    } catch (e) {
+      return null;
+    }
+    if (url.protocol != "https:" && url.protocol != "http:") {
+      return null;
+    }
+    let host = url.hostname.replace(/^www\./, "");
+    let local = isLocalHost(url.hostname);
+    let broken = (tab.linkedBrowser?.securityUI?.state ?? 0) & Ci.nsIWebProgressListener.STATE_IS_BROKEN;
+    let secure = url.protocol == "https:" && !broken;
+    return { host, secure: secure && !local, insecure: !secure && !local };
+  }
+
+  // Shared entrance/exit for the small glass popups: fade + slight scale,
+  // `from` nudges where it comes from (e.g. "translateX(-24px)").
+  const POP_MS = 400;
+  const POP_EASE = "cubic-bezier(0.4, 0, 0.2, 1)";
+  function popIn(elem, from = "scale(0.85)") {
+    elem.getAnimations().forEach(a => a.cancel());
+    elem.showPopover();
+    elem.animate([{ opacity: 0, transform: from }, { opacity: 1, transform: "none" }],
+      { duration: POP_MS, easing: POP_EASE });
+  }
+  function popOut(elem, to = "scale(0.85)") {
+    let anim = elem.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: to }],
+      { duration: POP_MS, easing: POP_EASE, fill: "forwards" });
+    anim.finished.then(() => {
+      elem.hidePopover();
+      elem.getAnimations().forEach(a => a.cancel());
+    }, () => {});
+    return anim;
+  }
+
   // We handle Ctrl+Tab ourselves; stop the tab box from doing it too.
   gBrowser.tabbox.handleCtrlTab = false;
 
@@ -379,7 +423,8 @@
   // tab's icon, widens to reveal its title, then narrows back and fades out.
   // Switching again while it's up morphs the icon into the new one and swaps
   // the title. If the tab's real title or icon arrives (it was loading) while
-  // the chip is up, it swaps to them the same way.
+  // the chip is up, it swaps to them the same way. Under the title, a smaller
+  // line shows the site's domain with a lock, or a warning if it's not secure.
   const CHIP_SIZE = 48;
   const CHIP_FADE_MS = 400;
   const CHIP_FADE_EASE = "cubic-bezier(0.4, 0, 0.2, 1)"; // gentle at both ends
@@ -389,7 +434,9 @@
   let chip = {
     root: el("div", "custom-tab-chip"),
     iconBox: el("div", "custom-tab-chip-icon"),
+    text: el("div", "custom-tab-chip-text"),
     title: el("div", "custom-tab-chip-title"),
+    site: el("div", "custom-tab-chip-site"),
     icon: null,
     tab: null,
     width: CHIP_SIZE, // width that fits the current title
@@ -398,7 +445,8 @@
 
     init() {
       this.root.popover = "manual";
-      this.root.append(this.iconBox, this.title);
+      this.text.append(this.title, this.site);
+      this.root.append(this.iconBox, this.text);
       document.body.appendChild(this.root);
       gBrowser.tabContainer.addEventListener("TabSelect", e => this.show(e.target));
       gBrowser.tabContainer.addEventListener("TabAttrModified", e => {
@@ -422,9 +470,7 @@
       } else {
         this.morphTo(id.icon);
       }
-      if (!id.lookup) {
-        this.setTitle(id.title);
-      }
+      this.setText(id.lookup ? undefined : id.title, siteInfo(this.tab));
     },
 
     // Swap in history's title/icon when the tab doesn't have its own yet.
@@ -439,7 +485,7 @@
         // The tab may have got its real title meanwhile; that wins.
         let now = tabIdentity(tab);
         if (found.title && now.lookup) {
-          this.setTitle(found.title);
+          this.setText(found.title, siteInfo(tab));
         }
       });
     },
@@ -454,17 +500,30 @@
       this.icon.animate([{ transform: "scale(1.6)", opacity: 0 }, { transform: "scale(1)", opacity: 1 }], timing);
     },
 
-    // Set the title; while it's showing, crossfade and resize to fit.
-    setTitle(text) {
-      if (text == this.title.textContent) {
+    // Set the title (undefined keeps it) and the domain line with its lock or
+    // warning; while showing, crossfade and resize to fit.
+    setText(title = this.title.textContent, site) {
+      let siteKey = site ? `${site.host}|${site.secure}|${site.insecure}` : "";
+      if (title == this.title.textContent && siteKey == this.site.dataset.key) {
         return;
       }
-      let shown = this.title.classList.contains("shown");
+      let shown = this.text.classList.contains("shown");
       if (shown) {
-        this.title.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200 });
+        this.text.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200 });
       }
-      this.title.textContent = text;
-      this.width = CHIP_SIZE + this.title.offsetWidth;
+      this.title.textContent = title;
+      this.site.dataset.key = siteKey;
+      this.site.replaceChildren();
+      this.site.classList.toggle("insecure", !!site?.insecure);
+      if (site) {
+        if (site.secure || site.insecure) {
+          this.site.appendChild(iconImg(site.secure ? ICON_SECURE : ICON_INSECURE));
+        }
+        let host = el("span", "");
+        host.textContent = site.insecure ? `Not secure · ${site.host}` : site.host;
+        this.site.appendChild(host);
+      }
+      this.width = CHIP_SIZE + this.text.offsetWidth;
       if (shown) {
         this.root.style.width = this.width + "px";
       }
@@ -495,7 +554,7 @@
         // Fresh chip: it fades in, slightly growing, with the icon; no morph.
         this.icon = iconImg(id.icon);
         this.iconBox.replaceChildren(this.icon);
-        this.title.classList.remove("shown");
+        this.text.classList.remove("shown");
         this.root.style.width = CHIP_SIZE + "px";
         this.root.showPopover();
         this.root.animate(
@@ -507,17 +566,17 @@
         this.morphTo(id.icon);
       }
 
-      this.setTitle(id.title);
+      this.setText(id.title, siteInfo(to));
       this.improveFromHistory(id, to);
 
       // Widen only once the fade-in has settled.
       let expandAt = wasOpen ? 0 : CHIP_FADE_MS;
       this.later(expandAt, () => {
         this.root.style.width = this.width + "px";
-        this.title.classList.add("shown");
+        this.text.classList.add("shown");
       });
       this.later(expandAt + CHIP_TITLE_MS, () => {
-        this.title.classList.remove("shown");
+        this.text.classList.remove("shown");
         this.root.style.width = CHIP_SIZE + "px";
       });
       this.later(expandAt + CHIP_TITLE_MS + CHIP_COLLAPSE_MS, () => {
@@ -592,6 +651,76 @@
     },
   };
   spinner.init();
+
+  // ---- Site notice ---------------------------------------------------------
+  // When you land on a page that isn't secure, or on a domain you've never
+  // visited before, a glass notice shows at the top centre for a few seconds.
+  // Once per domain per window, so it doesn't nag.
+  const NOTICE_MS = 3500;
+  const { PrivateBrowsingUtils } = ChromeUtils.importESModule("resource://gre/modules/PrivateBrowsingUtils.sys.mjs");
+  let notice = {
+    root: el("div", "custom-site-notice"),
+    told: new Set(),
+    timer: null,
+
+    init() {
+      this.root.popover = "manual";
+      document.body.appendChild(this.root);
+      gBrowser.addProgressListener({
+        onLocationChange: (webProgress, request, location, flags) => {
+          if (webProgress.isTopLevel && !(flags & Ci.nsIWebProgressListener.LOCATION_CHANGE_SAME_DOCUMENT)) {
+            // Let the security state for the new page settle first.
+            let tab = gBrowser.selectedTab;
+            setTimeout(() => tab == gBrowser.selectedTab && this.check(tab), 500);
+          }
+        },
+        QueryInterface: ChromeUtils.generateQI(["nsIWebProgressListener", "nsISupportsWeakReference"]),
+      });
+    },
+
+    async check(tab) {
+      let site = siteInfo(tab);
+      if (!site || isLocalHost(site.host) || this.told.has(site.host)) {
+        return;
+      }
+      let firstVisit = !(await this.visitedBefore(site.host));
+      if ((!site.insecure && !firstVisit) || this.told.has(site.host) || tab != gBrowser.selectedTab) {
+        return;
+      }
+      this.told.add(site.host);
+      let parts = [site.insecure && "Not secure", firstVisit && "First visit", site.host].filter(Boolean);
+      let label = el("span", "");
+      label.textContent = parts.join(" · ");
+      this.root.replaceChildren(iconImg(site.insecure ? ICON_INSECURE : site.secure ? ICON_SECURE : DEFAULT_ICON), label);
+      this.root.classList.toggle("insecure", site.insecure);
+      clearTimeout(this.timer);
+      popIn(this.root, "translateY(-12px) scale(0.95)");
+      this.timer = setTimeout(() => popOut(this.root, "translateY(-12px) scale(0.95)"), NOTICE_MS);
+    },
+
+    // Whether history has a visit to this domain from before this page load.
+    // Private windows and disabled history have nothing to compare against.
+    async visitedBefore(host) {
+      if (PrivateBrowsingUtils.isWindowPrivate(window) || !Services.prefs.getBoolPref("places.history.enabled", true)) {
+        return true;
+      }
+      try {
+        let db = await PlacesUtils.promiseDBConnection();
+        let rows = await db.executeCached(
+          `SELECT 1 FROM moz_historyvisits v
+             JOIN moz_places h ON h.id = v.place_id
+             JOIN moz_origins o ON o.id = h.origin_id
+           WHERE o.host IN (:host, :www) AND v.visit_date < :before
+           LIMIT 1`,
+          { host, www: "www." + host, before: (Date.now() - 10000) * 1000 }
+        );
+        return rows.length > 0;
+      } catch (e) {
+        return true; // don't cry wolf if the lookup fails
+      }
+    },
+  };
+  notice.init();
 
   // Firefox only reads a keyset when it's inserted, so re-insert it.
   keyset.parentNode.insertBefore(keyset, keyset.nextSibling);

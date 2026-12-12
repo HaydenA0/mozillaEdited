@@ -311,20 +311,49 @@
     height: 24px;
   }
 }
-.custom-tab-chip-title {
+.custom-tab-chip-text {
   flex: none;
-  max-width: 260px;
   padding-inline-end: 14px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 13px;
   opacity: 0;
   transition: opacity 200ms ease;
 
   &.shown {
     opacity: 1;
     transition-delay: 100ms;
+  }
+}
+.custom-tab-chip-title,
+.custom-tab-chip-site {
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.custom-tab-chip-title {
+  font-size: 13px;
+}
+.custom-tab-chip-site {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  opacity: 0.7;
+
+  &:empty {
+    display: none;
+  }
+  > img {
+    flex: none;
+    width: 11px;
+    height: 11px;
+  }
+  > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  &.insecure {
+    color: light-dark(#c50042, #ff848b);
+    opacity: 1;
   }
 }
 
@@ -375,3 +404,60 @@
   -moz-context-properties: fill;
   fill: currentColor;
 }
+
+/* --- Shared look of the small glass popups below (site notice, downloads
+   chip, back/forward arrow): lighter, blurrier glass like the tab chip --- */
+.custom-site-notice,
+.custom-download-chip,
+.custom-nav-arrow,
+.custom-zoom-chip {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  overflow: hidden;
+  pointer-events: none;
+  color: light-dark(#15141a, #fbfbfe);
+  border: var(--glass-edge);
+  border-radius: var(--glass-radius);
+  background-color: light-dark(rgb(255 255 255 / 0.3), rgb(28 27 34 / 0.3));
+  background-image: var(--glass-sheen);
+  backdrop-filter: blur(32px) saturate(220%);
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.25);
+
+  img {
+    -moz-context-properties: fill;
+    fill: currentColor;
+  }
+}
+
+/* --- Site notice: top centre, shown on insecure / first-visit pages --- */
+.custom-site-notice {
+  inset: 16px 0 auto 0;
+  margin-inline: auto;
+  width: fit-content;
+  max-width: 60vw;
+  height: 36px;
+  padding-inline: 14px;
+  font-size: 13px;
+
+  &:popover-open {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  > img {
+    flex: none;
+    width: 16px;
+    height: 16px;
+  }
+  > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  &.insecure {
+    color: light-dark(#c50042, #ff848b);
+    border-color: color-mix(in srgb, currentColor 45%, transparent);
+  }
+}
+
