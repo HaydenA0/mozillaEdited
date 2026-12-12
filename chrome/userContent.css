@@ -648,4 +648,15 @@
     border-radius: 8px !important;
   }
 
+  /* --- Watch page button row: only like/dislike and the Description and
+     Comments pills. Everything else YouTube puts there (Ask/AI, Share, Save,
+     Download, Clip, Thanks, Report, Remix, ⋮, and whatever comes next) is
+     hidden, by keeping only those rather than naming the rest. An "Ask"
+     button elsewhere under the video or in the description goes too. --- */
+  ytd-watch-metadata #actions #top-level-buttons-computed > :not(segmented-like-dislike-button-view-model, ytd-segmented-like-dislike-button-renderer, .custom-window-pills),
+  ytd-watch-metadata #actions :is(#flexible-item-buttons, #button-shape, ytd-menu-renderer > yt-icon-button),
+  :is(ytd-watch-metadata, .custom-window-body) :is(yt-button-view-model, button-view-model, ytd-button-renderer):has(button[aria-label*="Ask" i]) {
+    display: none !important;
+  }
+
 }
