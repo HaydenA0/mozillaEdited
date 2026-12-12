@@ -442,4 +442,53 @@
     }
   }
 
+  /* --- Progress bar: a thin white line with a glow along the bottom edge of
+     the video, full width, no round handle; it shows and hides with
+     YouTube's own controls (on mouse movement over the video). The unplayed
+     part is see-through glass. The time and settings sit above it and show
+     only while the mouse is over the bottom strip. YouTube sets the bar's
+     position inline, hence !important. --- */
+  .ytp-chrome-bottom {
+    left: 0 !important;
+    bottom: 0 !important;
+    width: 100% !important;
+  }
+  .ytp-gradient-bottom {
+    display: none !important;
+  }
+  .ytp-progress-bar-container {
+    bottom: 0 !important;
+    left: 0 !important;
+    width: 100% !important;
+    height: 3px !important;
+  }
+  .ytp-chrome-controls {
+    padding: 0 12px 6px !important;
+    opacity: 0 !important;
+    transition: opacity 200ms ease 300ms !important;
+  }
+  .ytp-chrome-bottom:hover .ytp-chrome-controls {
+    opacity: 1 !important;
+    transition-delay: 0s !important;
+  }
+  .ytp-progress-list {
+    background: rgb(255 255 255 / 0.12) !important;
+    backdrop-filter: blur(6px) !important;
+  }
+  .ytp-load-progress {
+    background: rgb(255 255 255 / 0.12) !important;
+  }
+  .ytp-hover-progress {
+    background: rgb(255 255 255 / 0.3) !important;
+  }
+  .ytp-play-progress,
+  .ytp-swatch-background-color {
+    background: #fff !important;
+    background-image: none !important;
+    box-shadow: 0 0 6px rgb(255 255 255 / 0.9), 0 0 14px rgb(255 255 255 / 0.5) !important;
+  }
+  .ytp-scrubber-container,
+  .ytp-scrubber-button {
+    display: none !important;
+  }
 }
