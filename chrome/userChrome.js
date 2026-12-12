@@ -1092,6 +1092,34 @@
     return openPopup.call(this, anchor, options, ...rest);
   };
 
+  // ---- Zoom level ----------------------------------------------------------
+  // Zooming (Ctrl +/-/0) shows the new level in a small glass pill in the
+  // middle of the window for a moment.
+  let zoomChip = {
+    root: el("div", "custom-zoom-chip"),
+    timer: null,
+
+    init() {
+      this.root.popover = "manual";
+      document.body.appendChild(this.root);
+      window.addEventListener("FullZoomChange", e => {
+        if (e.target == gBrowser.selectedBrowser) {
+          this.show();
+        }
+      }, true);
+    },
+
+    show() {
+      this.root.textContent = Math.round(ZoomManager.getZoomForBrowser(gBrowser.selectedBrowser) * 100) + "%";
+      clearTimeout(this.timer);
+      if (!this.root.matches(":popover-open")) {
+        popIn(this.root, "scale(0.9)");
+      }
+      this.timer = setTimeout(() => popOut(this.root, "scale(0.9)"), 900);
+    },
+  };
+  zoomChip.init();
+
   // Firefox only reads a keyset when it's inserted, so re-insert it.
   keyset.parentNode.insertBefore(keyset, keyset.nextSibling);
 })();

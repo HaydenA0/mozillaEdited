@@ -746,3 +746,17 @@ panel[type="arrow"] {
   }
 }
 
+/* --- Zoom level pill: middle of the window, shown briefly on zoom --- */
+.custom-zoom-chip {
+  inset: 0;
+  margin: auto;
+  width: fit-content;
+  height: fit-content;
+  padding: 10px 20px;
+  font-size: 22px;
+  font-variant-numeric: tabular-nums;
+}
+.custom-zoom-chip:popover-open {
+  display: block;
+}
+
