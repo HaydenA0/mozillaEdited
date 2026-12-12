@@ -536,3 +536,23 @@
   }
 }
 
+/* --- Back/forward arrow: slides in from the matching edge, mid-height --- */
+.custom-nav-arrow {
+  inset: calc(50% - 28px) auto auto 16px;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+
+  &.forward {
+    inset: calc(50% - 28px) 16px auto auto;
+  }
+  &:popover-open {
+    display: grid;
+    place-items: center;
+  }
+  > img {
+    width: 24px;
+    height: 24px;
+  }
+}
+

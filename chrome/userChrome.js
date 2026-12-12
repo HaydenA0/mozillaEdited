@@ -860,6 +860,46 @@
   };
   downloads.init();
 
+  // ---- Back/forward arrows ---------------------------------------------------
+  // Going back slides a glass arrow in from the left edge, going forward from
+  // the right, like a swipe. Wraps Firefox's back/forward so keyboard, menu
+  // and mouse side buttons all show it.
+  let navArrow = {
+    root: el("div", "custom-nav-arrow"),
+
+    init() {
+      this.root.popover = "manual";
+      document.body.appendChild(this.root);
+      for (let dir of ["back", "forward"]) {
+        let original = BrowserCommands[dir].bind(BrowserCommands);
+        BrowserCommands[dir] = (...args) => {
+          let can = dir == "back" ? gBrowser.canGoBack : gBrowser.canGoForward;
+          let result = original(...args);
+          if (can) {
+            this.show(dir);
+          }
+          return result;
+        };
+      }
+    },
+
+    show(dir) {
+      let back = dir == "back";
+      this.root.replaceChildren(iconImg(back ? "chrome://browser/skin/back.svg" : "chrome://browser/skin/forward.svg"));
+      this.root.classList.toggle("forward", !back);
+      let off = back ? "-24px" : "24px";
+      this.root.getAnimations().forEach(a => a.cancel());
+      this.root.showPopover();
+      this.root.animate([
+        { opacity: 0, transform: `translateX(${off})` },
+        { opacity: 1, transform: "none", offset: 0.3 },
+        { opacity: 1, transform: "none", offset: 0.65 },
+        { opacity: 0, transform: `translateX(${off})` },
+      ], { duration: 900, easing: POP_EASE }).finished.then(() => this.root.hidePopover(), () => {});
+    },
+  };
+  navArrow.init();
+
   // Firefox only reads a keyset when it's inserted, so re-insert it.
   keyset.parentNode.insertBefore(keyset, keyset.nextSibling);
 })();
