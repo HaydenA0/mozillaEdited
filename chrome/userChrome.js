@@ -1225,6 +1225,67 @@
     }
   })().catch(e => console.error("page scripts:", e));
 
+  // ---- Background tabs: an "Opened in background" chip ----------------------
+  // When a tab opens behind the current one (Shift+, Ctrl+ or middle-click on
+  // a link), a small glass chip at the bottom centre shows the open-in-new
+  // icon, widens to "Opened in background", then shrinks back and fades. More
+  // within its lifetime are counted ("3 opened in background"). Tabs restored
+  // by session restore (not loaded yet) and the first seconds after the
+  // window opens are ignored.
+  const BG_CHIP_MS = 2000;
+  const windowOpenedAt = Date.now();
+  let bgChip = {
+    root: el("div", "custom-bg-chip"),
+    text: el("span", "custom-bg-chip-text"),
+    count: 0,
+    timers: [],
+    hiding: null,
+
+    init() {
+      this.root.popover = "manual";
+      this.root.append(iconImg("chrome://global/skin/icons/open-in-new.svg"), this.text);
+      document.body.appendChild(this.root);
+      gBrowser.tabContainer.addEventListener("TabOpen", e => {
+        let tab = e.target;
+        // Whether it ends up in the background is only settled after TabOpen.
+        setTimeout(() => {
+          if (!tab.selected && !tab.closing && !tab.hasAttribute("pending") &&
+              Date.now() - windowOpenedAt > 5000 && switcher.state != "open") {
+            this.show();
+          }
+        });
+      });
+    },
+
+    later(ms, fn) {
+      this.timers.push(setTimeout(fn, ms));
+    },
+
+    show() {
+      this.timers.forEach(clearTimeout);
+      this.timers = [];
+      let fresh = !this.root.matches(":popover-open") || this.hiding;
+      if (this.hiding) {
+        this.hiding.cancel();
+        this.hiding = null;
+      }
+      this.count = fresh ? 1 : this.count + 1;
+      this.text.textContent = this.count > 1 ? `${this.count} opened in background` : "Opened in background";
+      if (fresh) {
+        this.root.classList.remove("expanded");
+        popIn(this.root, "translateY(10px) scale(0.9)");
+      }
+      this.later(fresh ? 150 : 0, () => this.root.classList.add("expanded"));
+      this.later(150 + BG_CHIP_MS, () => this.root.classList.remove("expanded"));
+      this.later(150 + BG_CHIP_MS + 300, () => {
+        let done = () => { this.hiding = null; };
+        this.hiding = popOut(this.root, "translateY(10px) scale(0.9)");
+        this.hiding.finished.then(done, done);
+      });
+    },
+  };
+  bgChip.init();
+
   // Firefox only reads a keyset when it's inserted, so re-insert it.
   keyset.parentNode.insertBefore(keyset, keyset.nextSibling);
 })();

@@ -416,7 +416,8 @@
 .custom-site-notice,
 .custom-download-chip,
 .custom-nav-arrow,
-.custom-zoom-chip {
+.custom-zoom-chip,
+.custom-bg-chip {
   margin: 0;
   padding: 0;
   box-sizing: border-box;
@@ -817,4 +818,38 @@ notification-message {
    the current tab's (#tab-notification-deck) go below instead of on top. */
 :root:has(.global-notificationbox > notification-message) #tab-notification-deck .notificationbox-stack {
   top: 136px;
+}
+
+/* --- "Opened in background" chip: bottom centre; the text slides out from
+   the icon while .expanded (set by userChrome.js) --- */
+.custom-bg-chip {
+  inset: auto 0 24px 0;
+  margin-inline: auto;
+  width: fit-content;
+  height: 40px;
+  padding: 0 12px;
+  font-size: 13px;
+
+  &:popover-open {
+    display: flex;
+    align-items: center;
+  }
+  > img {
+    flex: none;
+    width: 16px;
+    height: 16px;
+  }
+}
+.custom-bg-chip-text {
+  max-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  opacity: 0;
+  transition: max-width 300ms cubic-bezier(0.2, 0, 0, 1), margin-left 300ms cubic-bezier(0.2, 0, 0, 1), opacity 200ms ease;
+
+  .custom-bg-chip.expanded & {
+    max-width: 260px;
+    margin-left: 8px;
+    opacity: 1;
+  }
 }
