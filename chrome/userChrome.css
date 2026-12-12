@@ -746,6 +746,21 @@ panel[type="arrow"] {
   }
 }
 
+/* --- Link preview (hovering a link): glass pill in the bottom corner --- */
+#statuspanel:not([hidden]) {
+  padding: 2em 12px 12px !important;
+}
+#statuspanel-label {
+  padding: 4px 12px !important;
+  border: var(--glass-edge) !important;
+  border-radius: 999px;
+  color: light-dark(#15141a, #fbfbfe) !important;
+  background-color: light-dark(rgb(255 255 255 / 0.3), rgb(28 27 34 / 0.3)) !important;
+  background-image: var(--glass-sheen) !important;
+  backdrop-filter: blur(32px) saturate(220%);
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.25);
+}
+
 /* --- Zoom level pill: middle of the window, shown briefly on zoom --- */
 .custom-zoom-chip {
   inset: 0;
