@@ -776,3 +776,40 @@ panel[type="arrow"] {
   display: block;
 }
 
+/* --- Notification bars ("Pop-up blocked", "not your default browser", ...):
+   floating glass cards at the top centre instead of bars pushing the page
+   down. 64px down to clear the tab chip, site notice and spinner. The icon
+   keeps Firefox's colour for the kind of message. --- */
+.notificationbox-stack {
+  inset-inline: 0;
+  margin-inline: auto;
+  width: min(720px, calc(100% - 32px)) !important;
+  z-index: 10;
+  overflow: visible !important;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+
+  > notification-message {
+    pointer-events: auto;
+  }
+}
+.notificationbox-stack {
+  position: fixed !important;
+  top: 64px;
+}
+notification-message {
+  color: light-dark(#15141a, #fbfbfe) !important;
+  border: var(--glass-edge) !important;
+  border-radius: var(--glass-radius) !important;
+  background-color: var(--glass-tint) !important;
+  background-image: var(--glass-sheen) !important;
+  backdrop-filter: var(--glass-blur);
+  box-shadow: 0 12px 40px rgb(0 0 0 / 0.3);
+}
+/* Firefox-wide notifications (.global-notificationbox) take the top spot;
+   the current tab's (#tab-notification-deck) go below instead of on top. */
+:root:has(.global-notificationbox > notification-message) #tab-notification-deck .notificationbox-stack {
+  top: 136px;
+}
