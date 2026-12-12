@@ -517,5 +517,15 @@
     ytd-watch-flexy {
       background: transparent !important;
     }
+    /* YouTube's own versions, which covered this one as a dark block with a
+       hard bottom edge: "Ambient mode" (two big canvases around the player)
+       and the blurred thumbnail behind the player area. Canvases inside the
+       player itself (360° videos) are left alone. */
+    #cinematics,
+    #cinematics-container,
+    .player-container-background canvas:not(#movie_player canvas),
+    .player-container-background-image {
+      display: none !important;
+    }
   }
 }
