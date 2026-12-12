@@ -165,3 +165,14 @@ document.addEventListener("keydown", event => {
     setCommentsOpen(false);
   }
 }, true);
+
+// ---- Watch page: autoplay always off ---------------------------------------
+// The autoplay switch is hidden (userContent.css); whenever it's found on,
+// flip it off. YouTube remembers the setting, so this rarely has to act.
+setInterval(() => {
+  if (location.pathname != "/watch") {
+    return;
+  }
+  let toggle = document.querySelector(".ytp-autonav-toggle-button[aria-checked='true']");
+  (toggle?.closest("button") ?? toggle)?.click();
+}, 2000);

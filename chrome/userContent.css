@@ -346,4 +346,37 @@
       margin: 0 !important;
     }
   }
+  /* --- Watch page buttons: no Share, no Save, no ⋮ (under the video, or on
+     any thumbnail: grid, search, sidebar) --- */
+  ytd-watch-metadata :is(yt-button-view-model, ytd-button-renderer, button-view-model):has(button:is([aria-label="Share"], [aria-label^="Save"])),
+  ytd-watch-metadata ytd-menu-renderer :is(#button-shape, yt-icon-button#button),
+  :is(ytd-rich-grid-media, ytd-video-renderer, ytd-compact-video-renderer, ytd-grid-video-renderer) #menu,
+  [class*="LockupMetadataViewModelMenuButton"],
+  [class*="lockup-metadata-view-model"][class*="menu-button"] {
+    display: none !important;
+  }
+
+  /* --- Player controls: only the time (left) and settings (right) stay.
+     No play/pause, previous/next or volume on the left; no autoplay,
+     captions, miniplayer, theatre, cast or fullscreen on the right. The
+     keyboard still does all of them (k, Shift+N, m, c, i, t, f). The chapter
+     name is hidden until the mouse is on it. Autoplay is also kept off by
+     chrome/extension/youtube.js. --- */
+  .ytp-left-controls :is(.ytp-play-button, .ytp-prev-button, .ytp-next-button, .ytp-volume-area, .ytp-mute-button),
+  .ytp-right-controls :is(.ytp-autonav-toggle-button-container, [data-tooltip-target-id="ytp-autonav-toggle-button"],
+    .ytp-subtitles-button, .ytp-miniplayer-button, .ytp-size-button, .ytp-fullscreen-button,
+    .ytp-remote-button, .ytp-pip-button, .ytp-multicam-button) {
+    display: none !important;
+  }
+  .ytp-time-display {
+    padding-left: 12px !important;
+  }
+  .ytp-chapter-container {
+    opacity: 0 !important;
+    transition: opacity 200ms ease !important;
+
+    &:hover {
+      opacity: 1 !important;
+    }
+  }
 }
