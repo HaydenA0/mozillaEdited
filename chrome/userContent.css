@@ -9,3 +9,9 @@
   color: inherit;
 }
 
+/* --- Scrollbars (overlay, see user.js): translucent thumb, no track.
+   Browsers don't allow blur on scrollbars, so it's see-through instead.
+   Sites that colour their own scrollbars keep theirs. --- */
+:root {
+  scrollbar-color: rgb(140 140 155 / 0.45) transparent;
+}

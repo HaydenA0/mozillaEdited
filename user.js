@@ -57,3 +57,15 @@ user_pref("browser.download.alwaysOpenPanel", false);
 // userChrome.js takes those reports for its magnifier bubble; Firefox's own
 // AI selection menu never shows (and browser.ml.chat.enabled stays off) ---
 user_pref("browser.ml.chat.shortcuts", true);
+
+// --- Scrollbars: overlay style — hidden until you scroll or hover the
+// scrollbar edge, then a thin bar fades in over the page (colour set in
+// userChrome.css / userContent.css) ---
+user_pref("ui.useOverlayScrollbars", 1);
+user_pref("widget.gtk.overlay-scrollbars.enabled", true);
+// Start fading almost as soon as scrolling stops, but fade slowly enough to
+// read as a fade, not a cut (defaults: 450 ms wait, 200 ms fade).
+user_pref("ui.scrollbarFadeBeginDelay", 150);
+user_pref("ui.scrollbarFadeDuration", 450);
+// Slim scrollbar: a few pixels wide (0 = Firefox's default size).
+user_pref("widget.non-native-theme.scrollbar.size.override", 5);
