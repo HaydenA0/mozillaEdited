@@ -18,6 +18,13 @@
 
 /* ===================== YouTube ===================== */
 @-moz-document domain(youtube.com) {
+  /* --- Never wider than the window: no sideways scrolling, no horizontal
+     scrollbar. clip (not hidden) so sticky headers keep working. --- */
+  html,
+  body {
+    overflow-x: clip !important;
+  }
+
   /* --- Shorts: gone everywhere (shelves, single Shorts in feeds and
      search, the Shorts tab on channels) --- */
   ytd-rich-shelf-renderer[is-shorts],
