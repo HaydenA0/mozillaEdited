@@ -1,10 +1,10 @@
 // Firefox customization — symlinked into the profile as user.js.
 // Applied on every Firefox start (overrides prefs.js).
 
-// --- Blank new tab / new window / homepage ---
+// --- Blank new tab / new window / homepage; previous tabs restored on start ---
 user_pref("browser.newtabpage.enabled", false);          // new tab -> about:blank
 user_pref("browser.startup.homepage", "about:blank");    // new window + home button
-user_pref("browser.startup.page", 1);                    // startup -> homepage (blank)
+user_pref("browser.startup.page", 3);                    // startup -> restore last session
 
 // --- Bookmarks toolbar: never shown (not even on new tabs) ---
 user_pref("browser.toolbars.bookmarks.visibility", "never");
