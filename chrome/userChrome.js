@@ -722,6 +722,144 @@
   };
   notice.init();
 
+  // ---- Downloads chip --------------------------------------------------------
+  // While something downloads, a glass chip at the top right shows a progress
+  // ring (all downloads combined). When they finish it turns into a check
+  // mark, widens to show the file name, then fades out. A failed download
+  // shows a warning instead. It sits left of the loading spinner when both
+  // are up (see userChrome.css).
+  const SVG = "http://www.w3.org/2000/svg";
+  const RING_R = 19;
+  const RING_LEN = 2 * Math.PI * RING_R;
+  const DONE_MS = 2500;
+  const { Downloads } = ChromeUtils.importESModule("resource://gre/modules/Downloads.sys.mjs");
+  let downloads = {
+    root: el("div", "custom-download-chip"),
+    box: el("div", "custom-download-chip-icon"),
+    text: el("div", "custom-download-chip-text"),
+    ring: null,
+    arc: null,
+    icon: null,
+    active: new Set(),
+    timer: null,
+
+    init() {
+      this.root.popover = "manual";
+      let svg = document.createElementNS(SVG, "svg");
+      svg.setAttribute("viewBox", "0 0 48 48");
+      for (let cls of ["track", "arc"]) {
+        let c = document.createElementNS(SVG, "circle");
+        c.setAttribute("cx", 24);
+        c.setAttribute("cy", 24);
+        c.setAttribute("r", RING_R);
+        c.setAttribute("class", cls);
+        svg.appendChild(c);
+      }
+      this.ring = svg;
+      this.arc = svg.lastChild;
+      this.arc.style.strokeDasharray = RING_LEN;
+      this.box.append(svg);
+      this.root.append(this.box, this.text);
+      document.body.appendChild(this.root);
+      Downloads.getList(Downloads.ALL).then(list => list.addView(this));
+    },
+
+    // Download list view callbacks.
+    onDownloadAdded(d) {
+      if (!d.stopped) {
+        this.active.add(d);
+        this.update();
+      }
+    },
+    onDownloadChanged(d) {
+      if (!d.stopped) {
+        this.active.add(d);
+        this.update();
+      } else if (this.active.delete(d)) {
+        if (d.succeeded) {
+          this.finish(d.target.path.split(/[\\/]/).pop(), "chrome://global/skin/icons/check.svg", false);
+        } else if (d.error) {
+          this.finish("Download failed", "chrome://global/skin/icons/warning.svg", true);
+        } else {
+          this.update(); // cancelled
+        }
+      }
+    },
+    onDownloadRemoved(d) {
+      if (this.active.delete(d)) {
+        this.update();
+      }
+    },
+
+    setIcon(src) {
+      if (this.icon?.getAttribute("src") == src) {
+        return;
+      }
+      let old = this.icon;
+      this.icon = iconImg(src);
+      this.box.appendChild(this.icon);
+      if (old) {
+        let timing = { duration: 250, easing: CHIP_EASE, fill: "forwards" };
+        old.animate([{ transform: "scale(1)", opacity: 1 }, { transform: "scale(0.4)", opacity: 0 }], timing)
+          .finished.then(() => old.remove(), () => {});
+        this.icon.animate([{ transform: "scale(1.6)", opacity: 0 }, { transform: "scale(1)", opacity: 1 }], timing);
+      }
+    },
+
+    update() {
+      if (!this.active.size) {
+        if (this.root.matches(":popover-open") && !this.timer) {
+          popOut(this.root);
+        }
+        return;
+      }
+      clearTimeout(this.timer);
+      this.timer = null;
+      let total = 0, done = 0, known = true;
+      for (let d of this.active) {
+        known &&= d.hasProgress && d.totalBytes > 0;
+        total += d.totalBytes;
+        done += d.currentBytes;
+      }
+      this.root.classList.toggle("indeterminate", !known);
+      this.root.classList.remove("done", "failed");
+      this.arc.style.strokeDashoffset = known ? RING_LEN * (1 - done / total) : RING_LEN * 0.75;
+      this.setIcon("chrome://browser/skin/downloads/downloads.svg");
+      this.text.classList.remove("shown");
+      this.root.style.width = "";
+      if (!this.root.matches(":popover-open")) {
+        popIn(this.root);
+      }
+    },
+
+    finish(label, icon, failed) {
+      if (this.active.size) {
+        this.update(); // others still running
+        return;
+      }
+      if (!this.root.matches(":popover-open")) {
+        popIn(this.root);
+      }
+      this.root.classList.remove("indeterminate");
+      this.root.classList.add(failed ? "failed" : "done");
+      this.arc.style.strokeDashoffset = failed ? RING_LEN : 0;
+      this.setIcon(icon);
+      this.text.textContent = label;
+      this.root.style.width = CHIP_SIZE + this.text.offsetWidth + "px";
+      this.text.classList.add("shown");
+      clearTimeout(this.timer);
+      this.timer = setTimeout(() => {
+        this.text.classList.remove("shown");
+        this.root.style.width = "";
+        this.timer = setTimeout(() => {
+          this.timer = null;
+          popOut(this.root);
+        }, CHIP_COLLAPSE_MS);
+      }, DONE_MS);
+    },
+  };
+  downloads.init();
+
   // Firefox only reads a keyset when it's inserted, so re-insert it.
   keyset.parentNode.insertBefore(keyset, keyset.nextSibling);
 })();

@@ -461,3 +461,78 @@
   }
 }
 
+/* --- Downloads chip: top right, left of the spinner when that's up --- */
+.custom-download-chip {
+  inset: 16px 16px auto auto;
+  width: 48px;
+  height: 48px;
+  transition: width 300ms cubic-bezier(0.2, 0, 0, 1), right 300ms cubic-bezier(0.2, 0, 0, 1);
+
+  &:popover-open {
+    display: flex;
+    align-items: center;
+  }
+}
+:root:has(.custom-load-spinner:popover-open) .custom-download-chip {
+  right: 72px;
+}
+.custom-download-chip-icon {
+  flex: none;
+  width: 46px;
+  height: 46px;
+  display: grid;
+
+  > * {
+    grid-area: 1 / 1;
+    place-self: center;
+  }
+  > svg {
+    width: 40px;
+    height: 40px;
+    transform: rotate(-90deg);
+    fill: none;
+    stroke-width: 3;
+    stroke-linecap: round;
+  }
+  .track {
+    stroke: color-mix(in srgb, AccentColor 25%, transparent);
+  }
+  .arc {
+    stroke: AccentColor;
+    transition: stroke-dashoffset 300ms ease;
+  }
+  > img {
+    width: 16px;
+    height: 16px;
+  }
+}
+.custom-download-chip.indeterminate svg {
+  animation: custom-spin-ring 1s linear infinite;
+}
+@keyframes custom-spin-ring {
+  from { transform: rotate(-90deg); }
+  to { transform: rotate(270deg); }
+}
+.custom-download-chip.done .arc {
+  stroke: light-dark(#058b00, #54ffbd);
+}
+.custom-download-chip.failed {
+  color: light-dark(#c50042, #ff848b);
+}
+.custom-download-chip-text {
+  flex: none;
+  max-width: 260px;
+  padding-inline-end: 14px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  opacity: 0;
+  transition: opacity 200ms ease;
+
+  &.shown {
+    opacity: 1;
+    transition-delay: 100ms;
+  }
+}
+

@@ -47,3 +47,7 @@ user_pref("browser.ctrlTab.sortByRecentlyUsed", false);
 // --- Dark mode: treat the system as dark (it's light GTK under sway), so
 // Firefox's UI, its own pages and the glass in userChrome.css go dark too ---
 user_pref("ui.systemUsesDarkTheme", 1);
+
+// --- Downloads: don't pop open Firefox's downloads panel (its button lives in
+// the hidden URL bar); userChrome.js shows a progress chip instead ---
+user_pref("browser.download.alwaysOpenPanel", false);
