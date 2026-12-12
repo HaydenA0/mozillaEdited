@@ -61,7 +61,14 @@
   const HOLD_MS = 250;
   const HTML = "http://www.w3.org/1999/xhtml";
   const DEFAULT_ICON = "chrome://global/skin/icons/defaultFavicon.svg";
-  const { PageThumbs } = ChromeUtils.importESModule("resource://gre/modules/PageThumbs.sys.mjs");
+  // Previews: snapshots at the preview's own resolution (Firefox's thumbnail
+  // helper renders at 2x, four times the pixels, which is what made stepping
+  // slow), kept per tab and refreshed when older than PREVIEW_MAX_AGE_MS.
+  // A tab is also snapshotted shortly after you switch to it, so most
+  // previews are ready before the switcher even opens.
+  const PREVIEW_MAX_AGE_MS = 20000;
+  const PREVIEW_STEP_DELAY_MS = 100; // wait for stepping to pause before capturing
+  const PREVIEW_WARM_DELAY_MS = 1000;
   const el = (tag, cls) => {
     let e = document.createElementNS(HTML, tag);
     e.className = cls;
@@ -208,7 +215,8 @@
     tabs: [],
     tiles: [],
     index: 0,
-    previews: new WeakMap(), // tab -> last captured canvas
+    previews: new WeakMap(), // tab -> { canvas, time }
+    captureTimer: null,
 
     root: el("div", "custom-tab-switcher"),
     left: el("div", "custom-tab-switcher-column"),
@@ -265,17 +273,9 @@
       this.buildTiles();
       let n = this.tabs.length;
 
-      // Size the preview like the content area, as large as fits.
-      let browser = gBrowser.selectedBrowser;
-      let aspect = browser.clientWidth / Math.max(browser.clientHeight, 1);
-      let w = Math.min(innerWidth - 2 * 120, 1000);
-      let h = w / aspect;
-      if (h > innerHeight * 0.7) {
-        h = innerHeight * 0.7;
-        w = h * aspect;
-      }
-      this.preview.style.width = Math.round(w) + "px";
-      this.preview.style.height = Math.round(h) + "px";
+      let { w, h } = this.previewSize();
+      this.preview.style.width = w + "px";
+      this.preview.style.height = h + "px";
 
       this.state = "open";
       this.root.showPopover();
@@ -342,30 +342,57 @@
       this.showPreview(tab);
     },
 
+    // Preview box size: like the content area, as large as fits.
+    previewSize() {
+      let browser = gBrowser.selectedBrowser;
+      let aspect = browser.clientWidth / Math.max(browser.clientHeight, 1);
+      let w = Math.min(innerWidth - 2 * 120, 1000);
+      let h = w / aspect;
+      if (h > innerHeight * 0.7) {
+        h = innerHeight * 0.7;
+        w = h * aspect;
+      }
+      return { w: Math.round(w), h: Math.round(h) };
+    },
+
+    // Snapshot what the tab shows, at the preview's resolution; cached.
+    async capture(tab) {
+      let windowGlobal = tab.linkedBrowser?.browsingContext?.currentWindowGlobal;
+      let viewport = gBrowser.selectedBrowser.clientWidth;
+      if (!windowGlobal || !viewport || tab.hasAttribute("pending")) {
+        return null;
+      }
+      try {
+        let scale = (this.previewSize().w * devicePixelRatio) / viewport;
+        let bitmap = await windowGlobal.drawSnapshot(null, scale, "white");
+        let canvas = el("canvas", "");
+        canvas.width = bitmap.width;
+        canvas.height = bitmap.height;
+        canvas.getContext("2d").drawImage(bitmap, 0, 0);
+        bitmap.close();
+        this.previews.set(tab, { canvas, time: Date.now() });
+        return canvas;
+      } catch (e) {
+        return null; // tab closed or navigated mid-capture
+      }
+    },
+
     showPreview(tab) {
       let cached = this.previews.get(tab);
-      if (cached) {
-        this.preview.replaceChildren(cached);
-      } else {
-        // No snapshot yet: the tile's icon, big.
-        this.preview.replaceChildren(iconImg(this.tiles[this.index].firstChild.src));
-      }
-      // Unloaded tabs have nothing to capture; they keep the big icon.
-      if (tab.hasAttribute("pending") || !tab.linkedBrowser) {
+      // Cached snapshot right away; otherwise the tile's icon, big.
+      this.preview.replaceChildren(cached?.canvas ?? iconImg(this.tiles[this.index].firstChild.src));
+      clearTimeout(this.captureTimer);
+      if (cached && Date.now() - cached.time < PREVIEW_MAX_AGE_MS) {
         return;
       }
-      let canvas = el("canvas", "");
-      canvas.width = Math.round(parseFloat(this.preview.style.width) * devicePixelRatio);
-      canvas.height = Math.round(parseFloat(this.preview.style.height) * devicePixelRatio);
-      PageThumbs.captureTabPreviewThumbnail(tab.linkedBrowser, canvas).then(ok => {
-        if (!ok) {
-          return;
-        }
-        this.previews.set(tab, canvas);
-        if (this.state == "open" && this.tabs[this.index] == tab) {
+      // Wait for stepping to pause, so fast Ctrl+Tab presses don't queue a
+      // capture per tab.
+      this.captureTimer = setTimeout(async () => {
+        let canvas = await this.capture(tab);
+        if (canvas && this.state == "open" && this.tabs[this.index] == tab) {
           this.preview.replaceChildren(canvas);
         }
-      }, () => {});
+      }, PREVIEW_STEP_DELAY_MS);
     },
 
     closeSelected() {
@@ -402,6 +429,14 @@
     },
   };
   switcher.init();
+  gBrowser.tabContainer.addEventListener("TabSelect", e => {
+    let tab = e.target;
+    setTimeout(() => {
+      if (tab.selected && !tab.hasAttribute("busy") && switcher.state != "open") {
+        switcher.capture(tab);
+      }
+    }, PREVIEW_WARM_DELAY_MS);
+  });
 
   window.addEventListener("keydown", e => {
     if (e.key == "Tab" && e.ctrlKey && !e.altKey && !e.metaKey) {

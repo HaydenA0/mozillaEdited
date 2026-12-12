@@ -185,8 +185,9 @@
   outline: none;
   overflow: hidden;
   color: light-dark(#15141a, #fbfbfe);
-  background: rgb(0 0 0 / 0.25);
-  backdrop-filter: blur(6px);
+  /* Dim only: a full-window blur under the glass panels (which blur again)
+     was the costliest thing to draw. */
+  background: rgb(0 0 0 / 0.35);
 
   &:popover-open {
     display: grid;
