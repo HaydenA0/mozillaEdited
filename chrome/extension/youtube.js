@@ -94,14 +94,17 @@ function setUpBar() {
 }
 setUpBar();
 
-// ---- Watch page: comments in a floating window ----------------------------
-// YouTube's comments section is moved out of the watch page into a floating
-// glass window (styles in userContent.css); a small "Comments" pill takes its place
-// under the video. The pill opens the window over a blurred backdrop; ✕,
-// Escape, a click on the backdrop or moving to another video closes it. It's
-// YouTube's own comments element, moved, so replies, likes and sorting work.
-let commentsPanel = null;
-let commentsButton = null;
+// ---- Watch page: description and comments in floating windows --------------
+// YouTube's own description and comments elements are moved out of the watch
+// page into floating glass windows (styles in userContent.css), so they keep
+// working (expanding, replies, likes, sorting). Two small pills, "Description"
+// and "Comments", take the description box's place under the video and open
+// them over a dimmed backdrop; ✕, Escape, a click on the backdrop or moving to
+// another video closes them. The view count and upload time are read from the
+// description and shown in grey after the video title.
+const windows = {}; // name -> { panel, body, button, onOpen }
+let backdrop = null;
+let pills = null;
 
 function el(tag, cls, text) {
   let e = document.createElement(tag);
@@ -112,57 +115,101 @@ function el(tag, cls, text) {
   return e;
 }
 
-function setCommentsOpen(open) {
-  document.documentElement.toggleAttribute("custom-comments-open", open);
+// Inside ytd-app, not at the end of the page: YouTube's components ask for
+// data (loading comments, more replies) with events that ytd-app handles, so
+// outside it the comments never load.
+const app = () => document.querySelector("ytd-app") ?? document.body;
+
+function setWindowOpen(name) {
+  for (let [key, win] of Object.entries(windows)) {
+    win.panel.toggleAttribute("open", key == name);
+  }
+  document.documentElement.toggleAttribute("custom-window-open", !!name);
+  windows[name]?.onOpen?.();
 }
 
-function buildCommentsPanel() {
-  let backdrop = el("div", "custom-comments-backdrop");
-  backdrop.addEventListener("click", () => setCommentsOpen(false));
-  commentsPanel = el("div", "custom-comments-panel");
-  let header = el("div", "custom-comments-header");
-  let close = el("button", "custom-comments-close", "✕");
-  close.addEventListener("click", () => setCommentsOpen(false));
-  header.append(el("span", "", "Comments"), close);
-  commentsPanel.append(header, el("div", "custom-comments-body"));
-  // Inside ytd-app, not at the end of the page: YouTube's components ask for
-  // data (loading comments, more replies) with events that ytd-app handles,
-  // so outside it the comments never load.
-  (document.querySelector("ytd-app") ?? document.body).append(backdrop, commentsPanel);
-
-  commentsButton = el("button", "custom-comments-button", "Comments");
-  commentsButton.addEventListener("click", () => setCommentsOpen(true));
+function makeWindow(name, title, onOpen) {
+  if (!backdrop) {
+    backdrop = el("div", "custom-window-backdrop");
+    backdrop.addEventListener("click", () => setWindowOpen(null));
+    app().append(backdrop);
+    pills = el("div", "custom-window-pills");
+  }
+  let panel = el("div", "custom-window-panel");
+  let header = el("div", "custom-window-header");
+  let close = el("button", "custom-window-close", "✕");
+  close.addEventListener("click", () => setWindowOpen(null));
+  header.append(el("span", "", title), close);
+  let body = el("div", "custom-window-body");
+  panel.append(header, body);
+  app().append(panel);
+  let button = el("button", "custom-window-button", title);
+  button.addEventListener("click", () => setWindowOpen(name));
+  pills.append(button);
+  windows[name] = { panel, body, button, onOpen };
 }
 
-// Keep the comments in the window and the pill under the video; YouTube
+// Show the whole description when its window opens.
+function expandDescription() {
+  windows.description.body.querySelector("#expand")?.click();
+}
+
+// "1.2M views · 4 years ago" after the title, from the description's info
+// line (as YouTube shows it collapsed). Read once per video, so expanding the
+// description (which switches to exact numbers) doesn't change it.
+function updateTitleMeta() {
+  let h1 = document.querySelector("ytd-watch-metadata #title h1");
+  let info = windows.description.body.querySelector("#info");
+  let video = new URLSearchParams(location.search).get("v");
+  if (!h1 || !info) {
+    return;
+  }
+  let meta = h1.querySelector(".custom-title-meta") ?? h1.appendChild(el("span", "custom-title-meta"));
+  if (meta.dataset.video == video) {
+    return;
+  }
+  let parts = [...info.querySelectorAll(":scope > span")]
+    .map(span => span.textContent.trim())
+    .filter(text => text && !text.startsWith("#"));
+  if (parts.length) {
+    meta.textContent = parts.slice(0, 2).join(" · ");
+    meta.dataset.video = video;
+  }
+}
+
+// Keep both in their windows and the pills under the video; YouTube
 // re-renders parts of the watch page as you navigate.
-function placeComments() {
+function placeWatchWindows() {
   if (location.pathname != "/watch") {
     return;
   }
-  if (!commentsPanel) {
-    buildCommentsPanel();
+  if (!backdrop) {
+    makeWindow("description", "Description", expandDescription);
+    makeWindow("comments", "Comments");
   }
-  let body = commentsPanel.querySelector(".custom-comments-body");
+  let description = document.querySelector("ytd-watch-metadata #description");
+  if (description) {
+    description.before(pills);
+    windows.description.body.replaceChildren(description);
+  } else if (!pills.isConnected) {
+    document.querySelector("ytd-watch-metadata #bottom-row")?.append(pills);
+  }
   let comments = document.querySelector("ytd-watch-flexy #below ytd-comments#comments");
   if (comments) {
-    comments.before(commentsButton);
-    body.replaceChildren(comments);
-  } else if (!commentsButton.isConnected) {
-    let metadata = document.querySelector("ytd-watch-flexy #below ytd-watch-metadata");
-    metadata?.after(commentsButton);
+    windows.comments.body.replaceChildren(comments);
   }
+  updateTitleMeta();
 }
-setInterval(placeComments, 1000);
+setInterval(placeWatchWindows, 1000);
 
 document.addEventListener("yt-navigate-finish", () => {
-  setCommentsOpen(false);
-  placeComments();
+  setWindowOpen(null);
+  placeWatchWindows();
 });
 document.addEventListener("keydown", event => {
-  if (event.key == "Escape" && document.documentElement.hasAttribute("custom-comments-open")) {
+  if (event.key == "Escape" && document.documentElement.hasAttribute("custom-window-open")) {
     event.stopPropagation();
-    setCommentsOpen(false);
+    setWindowOpen(null);
   }
 }, true);
 

@@ -245,15 +245,19 @@
     display: none !important;
   }
 
-  /* --- Watch page: comments in a floating window (moved there by
-     chrome/extension/youtube.js). A small "Comments" pill sits under the
-     video; it opens a glass window over a blurred backdrop. --- */
+  /* --- Watch page: description and comments in floating windows (moved
+     there by chrome/extension/youtube.js). Two small pills under the video
+     open glass windows over a dimmed backdrop. --- */
+  ytd-watch-metadata #description,
   ytd-watch-flexy #below > ytd-comments#comments {
-    display: none !important; /* before the script moves it */
+    display: none !important; /* before the script moves them */
   }
-  .custom-comments-button {
-    display: inline-flex !important;
-    margin: 16px 0 !important;
+  .custom-window-pills {
+    display: flex !important;
+    gap: 8px !important;
+    margin: 12px 0 !important;
+  }
+  .custom-window-button {
     padding: 8px 18px !important;
     border-radius: 999px !important;
     border: 1px solid rgb(255 255 255 / 0.12) !important;
@@ -267,10 +271,10 @@
       background: rgb(255 255 255 / 0.15) !important;
     }
   }
-  html[custom-comments-open] {
+  html[custom-window-open] {
     overflow: hidden !important; /* the page behind doesn't scroll */
   }
-  .custom-comments-backdrop {
+  .custom-window-backdrop {
     position: fixed !important;
     inset: 0 !important;
     z-index: 2500 !important;
@@ -281,7 +285,11 @@
     pointer-events: none !important;
     transition: opacity 250ms ease !important;
   }
-  .custom-comments-panel {
+  html[custom-window-open] .custom-window-backdrop {
+    opacity: 1 !important;
+    pointer-events: auto !important;
+  }
+  .custom-window-panel {
     position: fixed !important;
     z-index: 2501 !important;
     left: 50% !important;
@@ -302,19 +310,16 @@
     pointer-events: none !important;
     transform: translate(-50%, 16px) scale(0.98) !important;
     transition: opacity 250ms ease, transform 250ms cubic-bezier(0.2, 0, 0, 1), visibility 0s 250ms !important;
+
+    &[open] {
+      opacity: 1 !important;
+      visibility: visible !important;
+      pointer-events: auto !important;
+      transform: translate(-50%, 0) !important;
+      transition: opacity 250ms ease, transform 250ms cubic-bezier(0.2, 0, 0, 1), visibility 0s !important;
+    }
   }
-  html[custom-comments-open] .custom-comments-backdrop {
-    opacity: 1 !important;
-    pointer-events: auto !important;
-  }
-  html[custom-comments-open] .custom-comments-panel {
-    opacity: 1 !important;
-    visibility: visible !important;
-    pointer-events: auto !important;
-    transform: translate(-50%, 0) !important;
-    transition: opacity 250ms ease, transform 250ms cubic-bezier(0.2, 0, 0, 1), visibility 0s !important;
-  }
-  .custom-comments-header {
+  .custom-window-header {
     display: flex !important;
     align-items: center !important;
     justify-content: space-between !important;
@@ -322,7 +327,7 @@
     border-bottom: 1px solid rgb(255 255 255 / 0.08) !important;
     font: 600 18px Roboto, Arial, sans-serif !important;
   }
-  .custom-comments-close {
+  .custom-window-close {
     width: 32px !important;
     height: 32px !important;
     border: none !important;
@@ -336,7 +341,7 @@
       background: rgb(255 255 255 / 0.1) !important;
     }
   }
-  .custom-comments-body {
+  .custom-window-body {
     flex: 1 !important;
     overflow-y: auto !important;
     overscroll-behavior: contain !important;
@@ -346,6 +351,41 @@
       margin: 0 !important;
     }
   }
+
+  /* --- Description window: just the text. No info line (views/date move
+     next to the title), no "Show less", no extra sections (music, people
+     mentioned, chapters, transcript, channel cards...), no YouTube box. --- */
+  .custom-window-body {
+    #description {
+      display: block !important;
+      margin: 0 !important;
+      background: none !important;
+    }
+    #description-inner {
+      margin: 16px 0 0 !important;
+    }
+    #info-container,
+    #collapse,
+    ytd-structured-description-content-renderer #items > :not(ytd-expandable-video-description-body-renderer) {
+      display: none !important;
+    }
+  }
+
+  /* --- No subscribe button, no #hashtags anywhere on the watch page --- */
+  ytd-watch-metadata :is(#subscribe-button, ytd-subscribe-button-renderer, yt-subscribe-button-view-model),
+  :is(ytd-watch-metadata, .custom-window-body) a[href^="/hashtag/"] {
+    display: none !important;
+  }
+
+  /* --- Views and upload time, grey, after the video title --- */
+  .custom-title-meta {
+    margin-left: 12px !important;
+    font-size: 14px !important;
+    font-weight: 400 !important;
+    color: var(--yt-spec-text-secondary) !important;
+    white-space: nowrap !important;
+  }
+
   /* --- Watch page buttons: no Share, no Save, no ⋮ (under the video, or on
      any thumbnail: grid, search, sidebar) --- */
   ytd-watch-metadata :is(yt-button-view-model, ytd-button-renderer, button-view-model):has(button:is([aria-label="Share"], [aria-label^="Save"])),
