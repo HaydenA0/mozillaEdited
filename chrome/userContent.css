@@ -491,4 +491,31 @@
   .ytp-scrubber-button {
     display: none !important;
   }
+
+  /* --- Watch page background: the playing video, blurred (drawn by
+     chrome/extension/youtube.js into a tiny canvas stretched over the page
+     and dimmed); YouTube's own backgrounds turn see-through so it shows. --- */
+  .custom-ambient {
+    position: fixed !important;
+    inset: 0 !important;
+    width: 100vw !important;
+    height: 100vh !important;
+    z-index: -1 !important;
+    opacity: 0.45 !important;
+    pointer-events: none !important;
+    display: none !important;
+  }
+  html[custom-ambient] {
+    background: #101010 !important;
+    --yt-spec-base-background: transparent !important;
+
+    .custom-ambient {
+      display: block !important;
+    }
+    ytd-app,
+    ytd-page-manager,
+    ytd-watch-flexy {
+      background: transparent !important;
+    }
+  }
 }

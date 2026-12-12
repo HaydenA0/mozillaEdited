@@ -223,3 +223,40 @@ setInterval(() => {
   let toggle = document.querySelector(".ytp-autonav-toggle-button[aria-checked='true']");
   (toggle?.closest("button") ?? toggle)?.click();
 }, 2000);
+
+// ---- Watch page: the playing video, blurred, as the page background --------
+// Cheap on purpose (the laptop's Intel GPU): a few times a second the video
+// frame is drawn into a tiny canvas (blurred and saturated there, which costs
+// next to nothing at that size), and that canvas is stretched over the page
+// background, where stretching alone makes it soft. Each frame is blended
+// into the last, so colours drift rather than jump. userContent.css dims it
+// and makes YouTube's own backgrounds see-through on the watch page.
+const AMBIENT_W = 48;
+const AMBIENT_H = 27;
+const AMBIENT_EVERY_MS = 100;
+
+let ambient = null;
+
+function updateAmbient() {
+  let watching = location.pathname == "/watch";
+  document.documentElement.toggleAttribute("custom-ambient", watching);
+  let video = watching && document.querySelector("video.html5-main-video, #movie_player video");
+  if (!video || video.paused || video.readyState < 2) {
+    return;
+  }
+  if (!ambient) {
+    ambient = el("canvas", "custom-ambient");
+    ambient.width = AMBIENT_W;
+    ambient.height = AMBIENT_H;
+    document.body.append(ambient);
+  }
+  let ctx = ambient.getContext("2d");
+  ctx.filter = "blur(2px) saturate(1.6)";
+  ctx.globalAlpha = 0.35; // blend into the previous frame
+  try {
+    ctx.drawImage(video, 0, 0, AMBIENT_W, AMBIENT_H);
+  } catch (e) {
+    // e.g. protected (DRM) videos can't be drawn; keep the last colours
+  }
+}
+setInterval(updateAmbient, AMBIENT_EVERY_MS);
