@@ -491,3 +491,142 @@ function ensureTheatre() {
   }
 }
 setInterval(ensureTheatre, 1000);
+
+// ---- Cards: one design everywhere (Home, under the video, search) -----------
+// Every video card gets the same line under its title: channel name on the
+// left, "views (date)" on the right (styles in userContent.css, which hides
+// YouTube's own lines on cards marked [custom-card]). Read from the card's
+// text, not YouTube's markup, which differs between its card designs: views
+// are the part with "views"/"watching", the date the part with "ago",
+// "Streamed", "Premiered" or a full date, the channel the first other part.
+// Verified channels (YouTube's check or music-note badge) are marked
+// [custom-verified] for the check on the thumbnail.
+const CARDS_ALL = "ytd-rich-item-renderer, ytd-video-renderer, #related yt-lockup-view-model, ytd-compact-video-renderer";
+// Title: the old cards' #video-title, the new ones' title link (camel-case
+// or hyphenated class), or a heading's link. Only links: the metadata box
+// around it can carry classes like ytLockupMetadataViewModelTitleMaxLines3.
+const CARD_TITLE = "#video-title, a[class*='LockupMetadataViewModelTitle'], " +
+  "a[class*='lockup-metadata-view-model'][class*='title'], h3 a";
+// Parts whose text isn't channel, views or date. Precise on purpose: a
+// card's metadata box carries classes like ...HasMenuButton, so a loose
+// "MenuButton" or "Badge" match would skip the whole box.
+const CARD_SKIP = "ytd-thumbnail, yt-thumbnail-view-model, [class*='ContentImage'], #description-text, " +
+  "[class*='metadata-snippet'], badge-shape, ytd-badge-supported-renderer, yt-badge-supported-renderer, " +
+  ".custom-card-meta, #menu, [class*='ViewModelMenuButton'], [class*='menu-button']";
+// Views: "1.2M views", "12K watching", or just a count ("334m", "91") as
+// the recommendations show it next to a play icon.
+const VIEWS = /\b(views?|watching)\b|^[\d.,]+\s*[kmb]?$/i;
+const DATE = /\b(ago|streamed|premiered|scheduled)\b|\b[A-Z][a-z]{2} \d{1,2}, \d{4}\b/i;
+const VERIFIED = "[aria-label*='Verified' i], [title*='Verified' i], [aria-label*='Official Artist' i], " +
+  ".badge-style-type-verified, .badge-style-type-verified-artist";
+
+function readCard(card, title) {
+  let parts = [];
+  let walker = document.createTreeWalker(card, NodeFilter.SHOW_TEXT);
+  while (walker.nextNode()) {
+    let node = walker.currentNode;
+    if (title.contains(node) || node.parentElement.closest(CARD_SKIP)) {
+      continue;
+    }
+    for (let text of node.textContent.split(/[•·]/)) {
+      // Leading symbols ("▷ 334m") aren't part of the value.
+      text = text.replace(/\s+/g, " ").trim().replace(/^[^\p{L}\p{N}]+/u, "");
+      if (text) {
+        parts.push({ text, node });
+      }
+    }
+  }
+  let views = parts.find(p => VIEWS.test(p.text));
+  let date = parts.find(p => p != views && DATE.test(p.text));
+  let channel = parts.find(p => p != views && p != date);
+  let verified = !!card.querySelector(VERIFIED) ||
+    !!channel?.node.parentElement.closest("[class*='MetadataRow'], [class*='metadata-row'], ytd-channel-name, #channel-name")
+      ?.querySelector("svg, img, yt-icon, [class*='Icon']");
+  return { channel: channel?.text ?? "", views: views?.text ?? "", date: date?.text ?? "", verified };
+}
+
+// Keep only what's wanted in a card (the thumbnail, the title and the details
+// line): everything that is neither one of those nor a box containing one is
+// marked [custom-card-hide]. Works whatever YouTube's nesting is.
+function hideAllBut(card, keep) {
+  for (let hidden of card.querySelectorAll("[custom-card-hide]")) {
+    hidden.removeAttribute("custom-card-hide");
+  }
+  let onPath = new Set();
+  for (let kept of keep) {
+    for (let e = kept.parentElement; e && e != card; e = e.parentElement) {
+      onPath.add(e);
+    }
+  }
+  (function walk(parent) {
+    for (let child of parent.children) {
+      if (keep.includes(child)) {
+        continue;
+      }
+      if (onPath.has(child)) {
+        walk(child);
+      } else {
+        child.setAttribute("custom-card-hide", "");
+      }
+    }
+  })(card);
+}
+
+const CARD_THUMBNAIL = "ytd-thumbnail, yt-thumbnail-view-model, [class*='ContentImage'], [class*='content-image']";
+
+function updateCard(card) {
+  let title = card.querySelector(CARD_TITLE);
+  if (!title || card.querySelector("ytd-ad-slot-renderer, [class*='FeedAd']")) {
+    return;
+  }
+  let { channel, views, date, verified } = readCard(card, title);
+  if (!channel && !views) {
+    return;
+  }
+  let stats = views && date ? `${views} (${date})` : views || date;
+  let line = card.querySelector(".custom-card-meta");
+  if (!line) {
+    line = el("div", "custom-card-meta");
+    line.append(el("span", "custom-card-channel"), el("span", "custom-card-stats"));
+  }
+  // Under the title's whole row (search cards put the title in a row).
+  let heading = title.closest("#title-wrapper") ?? title.closest("h3") ?? title;
+  if (heading.nextElementSibling != line) {
+    heading.after(line);
+  }
+  let [channelEl, statsEl] = line.children;
+  if (channelEl.textContent != channel) {
+    channelEl.textContent = channel;
+  }
+  if (statsEl.textContent != stats) {
+    statsEl.textContent = stats;
+  }
+  card.setAttribute("custom-card", "");
+  card.toggleAttribute("custom-verified", verified);
+  // Redo the hiding only when the card shows something new (YouTube reuses
+  // card elements for other videos).
+  let key = title.textContent + "|" + channel + "|" + stats;
+  if (card.dataset.customKey != key) {
+    card.dataset.customKey = key;
+    let thumbnail = card.querySelector(CARD_THUMBNAIL);
+    hideAllBut(card, [thumbnail, title.closest("h3") ?? title, line].filter(Boolean));
+  }
+}
+
+function updateCards() {
+  let errors = 0;
+  for (let card of document.querySelectorAll(CARDS_ALL)) {
+    // A Home card can contain a lockup; handle each card once, at its outermost.
+    if (card.parentElement.closest(CARDS_ALL)) {
+      continue;
+    }
+    try {
+      updateCard(card);
+    } catch (e) {
+      errors++; // one odd card mustn't stop the rest; the count is for the debug probe
+    }
+  }
+  document.documentElement.dataset.customCardErrors = errors;
+}
+setInterval(updateCards, 1500);
+document.addEventListener("yt-navigate-finish", () => setTimeout(updateCards, 500));
