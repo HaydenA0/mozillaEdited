@@ -629,4 +629,11 @@
     opacity: 1 !important;
   }
 
+  /* --- No Hype: the Hype button under videos, "Hyped" badges and points
+     on thumbnails, and Hype shelves on Home --- */
+  :is(yt-button-view-model, ytd-button-renderer, button-view-model, ytd-toggle-button-renderer):has(button[aria-label*="hype" i]),
+  ytd-rich-section-renderer:has([class*="hype" i]),
+  [class*="hype" i] {
+    display: none !important;
+  }
 }
