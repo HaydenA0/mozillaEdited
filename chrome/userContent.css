@@ -153,7 +153,7 @@
 
   /* --- Thumbnail size: 3 per row on Home (YouTube's own is 4 at this
      window size; rows are flattened so videos reflow instead of leaving
-     gaps), narrower in search results --- */
+     gaps) --- */
   ytd-rich-grid-renderer {
     --ytd-rich-grid-items-per-row: 3 !important;
     --ytd-rich-grid-posts-per-row: 3 !important;
@@ -161,11 +161,6 @@
   ytd-rich-grid-row,
   ytd-rich-grid-row > #contents {
     display: contents !important;
-  }
-  ytd-video-renderer ytd-thumbnail,
-  ytd-video-renderer yt-thumbnail-view-model {
-    max-width: 320px !important;
-    min-width: 240px !important;
   }
 
   /* --- Lower contrast: softer text on a lifted black; thumbnails toned
@@ -263,6 +258,39 @@
   /* The channel avatar in the new cards. */
   ytd-rich-item-renderer [class*="LockupMetadataViewModelAvatar"] {
     display: none !important;
+  }
+
+  /* --- Search results: the same cards, as a grid; anything that isn't a
+     video (channels, shelves, ...) takes a full row. No header: the Filters
+     button and the space it takes go to the thumbnails. --- */
+  ytd-search :is(ytd-search-header-renderer, ytd-search-sub-menu-renderer, #filter-menu, #header.ytd-search) {
+    display: none !important;
+  }
+  ytd-search :is(#container.ytd-search, ytd-two-column-search-results-renderer, ytd-two-column-search-results-renderer #primary) {
+    max-width: none !important;
+  }
+  ytd-search ytd-item-section-renderer > #contents {
+    display: grid !important;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)) !important;
+    gap: 28px 16px !important;
+  }
+  ytd-search ytd-item-section-renderer > #contents > :not(ytd-video-renderer, yt-lockup-view-model) {
+    grid-column: 1 / -1 !important;
+  }
+  ytd-search ytd-video-renderer {
+    max-width: none !important;
+    margin: 0 !important;
+
+    #dismissible {
+      flex-direction: column !important;
+    }
+    :is(ytd-thumbnail, yt-thumbnail-view-model) {
+      flex: none !important;
+      width: 100% !important;
+      max-width: none !important;
+      min-width: 0 !important;
+      margin: 0 0 10px !important;
+    }
   }
 
   /* --- Watch page: description and comments in floating windows (moved
