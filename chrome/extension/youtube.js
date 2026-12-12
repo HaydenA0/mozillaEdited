@@ -263,3 +263,21 @@ function updateAmbient() {
 }
 setInterval(updateAmbient, AMBIENT_EVERY_MS);
 
+
+// ---- Thumbnails: the "New" badge becomes a glowing white dot ---------------
+// Badges on thumbnails reading exactly "New" are marked [custom-new-dot];
+// userContent.css draws them as a small glowing dot in the same spot. Matched
+// by text, since YouTube renames its badge classes often (so this follows
+// the page language: English).
+function markNewBadges() {
+  let badges = document.querySelectorAll(
+    ":is(yt-thumbnail-view-model, ytd-thumbnail) [class*='adge']:not([custom-new-dot])"
+  );
+  for (let badge of badges) {
+    if (badge.textContent.trim() == "New" && !badge.parentElement.closest("[custom-new-dot]")) {
+      badge.setAttribute("custom-new-dot", "");
+    }
+  }
+}
+setInterval(markNewBadges, 1500);
+

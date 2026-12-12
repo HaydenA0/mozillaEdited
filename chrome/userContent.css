@@ -528,4 +528,26 @@
       display: none !important;
     }
   }
+
+  /* --- Thumbnails: the "New" badge as a small glowing white dot (badges
+     marked [custom-new-dot] by chrome/extension/youtube.js) --- */
+  [custom-new-dot] {
+    width: 9px !important;
+    height: 9px !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    border-radius: 50% !important;
+    font-size: 0 !important;
+    color: transparent !important;
+    background: #fff !important;
+    box-shadow: 0 0 6px rgb(255 255 255 / 0.9), 0 0 14px rgb(255 255 255 / 0.5) !important;
+    overflow: hidden !important;
+
+    > * {
+      display: none !important;
+    }
+  }
+
 }
