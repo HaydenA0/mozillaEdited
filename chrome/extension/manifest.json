@@ -17,6 +17,23 @@
         "youtube.js"
       ],
       "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "debug.js"
+      ],
+      "run_at": "document_idle"
     }
-  ]
+  ],
+  "permissions": [
+    "downloads"
+  ],
+  "background": {
+    "scripts": [
+      "background.js"
+    ]
+  }
 }
