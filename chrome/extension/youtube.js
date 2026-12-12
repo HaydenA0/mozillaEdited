@@ -198,13 +198,18 @@ function updateVideoTitle() {
   if (!info || meta.dataset.video == video) {
     return;
   }
-  let parts = [...info.querySelectorAll(":scope > span")]
+  let line = [...info.querySelectorAll(":scope > span")]
     .map(span => span.textContent.trim())
-    .filter(text => text && !text.startsWith("#"));
-  if (parts.length) {
-    meta.textContent = parts.slice(0, 2).join(" · ");
-    meta.dataset.video = video;
+    .filter(part => part && !part.startsWith("#"))
+    .slice(0, 2).join(" · ");
+  // Right after moving to another video the info line can still be the
+  // previous video's: wait (up to 5 s) until it changes.
+  if (!line || (line == meta.dataset.source && Date.now() - navigatedAt < 5000)) {
+    return;
   }
+  meta.textContent = line;
+  meta.dataset.source = line;
+  meta.dataset.video = video;
 }
 
 // Keep both in their windows and the pills under the video; YouTube
@@ -233,6 +238,7 @@ function placeWatchWindows() {
 setInterval(placeWatchWindows, 1000);
 
 document.addEventListener("yt-navigate-finish", () => {
+  navigatedAt = Date.now();
   setWindowOpen(null);
   placeWatchWindows();
 });
