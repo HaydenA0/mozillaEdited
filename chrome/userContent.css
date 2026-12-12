@@ -244,4 +244,106 @@
   ytd-rich-item-renderer [class*="LockupMetadataViewModelAvatar"] {
     display: none !important;
   }
+
+  /* --- Watch page: comments in a floating window (moved there by
+     chrome/extension/youtube.js). A small "Comments" pill sits under the
+     video; it opens a glass window over a blurred backdrop. --- */
+  ytd-watch-flexy #below > ytd-comments#comments {
+    display: none !important; /* before the script moves it */
+  }
+  .custom-comments-button {
+    display: inline-flex !important;
+    margin: 16px 0 !important;
+    padding: 8px 18px !important;
+    border-radius: 999px !important;
+    border: 1px solid rgb(255 255 255 / 0.12) !important;
+    background: rgb(255 255 255 / 0.08) !important;
+    color: var(--yt-spec-text-primary) !important;
+    font: 500 14px Roboto, Arial, sans-serif !important;
+    cursor: pointer !important;
+    transition: background 150ms ease !important;
+
+    &:hover {
+      background: rgb(255 255 255 / 0.15) !important;
+    }
+  }
+  html[custom-comments-open] {
+    overflow: hidden !important; /* the page behind doesn't scroll */
+  }
+  .custom-comments-backdrop {
+    position: fixed !important;
+    inset: 0 !important;
+    z-index: 2500 !important;
+    /* Dim only: a full-window blur over a playing video was by far the
+       most expensive effect for the laptop's Intel GPU. */
+    background: rgb(0 0 0 / 0.6) !important;
+    opacity: 0 !important;
+    pointer-events: none !important;
+    transition: opacity 250ms ease !important;
+  }
+  .custom-comments-panel {
+    position: fixed !important;
+    z-index: 2501 !important;
+    left: 50% !important;
+    top: 6vh !important;
+    width: min(760px, 92vw) !important;
+    height: 88vh !important;
+    display: flex !important;
+    flex-direction: column !important;
+    overflow: hidden !important;
+    border-radius: 16px !important;
+    border: 1px solid rgb(255 255 255 / 0.12) !important;
+    background: rgb(24 24 24 / 0.72) !important;
+    backdrop-filter: blur(14px) saturate(1.8) !important;
+    box-shadow: 0 24px 80px rgb(0 0 0 / 0.5) !important;
+    color: var(--yt-spec-text-primary) !important;
+    opacity: 0 !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
+    transform: translate(-50%, 16px) scale(0.98) !important;
+    transition: opacity 250ms ease, transform 250ms cubic-bezier(0.2, 0, 0, 1), visibility 0s 250ms !important;
+  }
+  html[custom-comments-open] .custom-comments-backdrop {
+    opacity: 1 !important;
+    pointer-events: auto !important;
+  }
+  html[custom-comments-open] .custom-comments-panel {
+    opacity: 1 !important;
+    visibility: visible !important;
+    pointer-events: auto !important;
+    transform: translate(-50%, 0) !important;
+    transition: opacity 250ms ease, transform 250ms cubic-bezier(0.2, 0, 0, 1), visibility 0s !important;
+  }
+  .custom-comments-header {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    padding: 14px 20px !important;
+    border-bottom: 1px solid rgb(255 255 255 / 0.08) !important;
+    font: 600 18px Roboto, Arial, sans-serif !important;
+  }
+  .custom-comments-close {
+    width: 32px !important;
+    height: 32px !important;
+    border: none !important;
+    border-radius: 50% !important;
+    background: none !important;
+    color: inherit !important;
+    font-size: 18px !important;
+    cursor: pointer !important;
+
+    &:hover {
+      background: rgb(255 255 255 / 0.1) !important;
+    }
+  }
+  .custom-comments-body {
+    flex: 1 !important;
+    overflow-y: auto !important;
+    overscroll-behavior: contain !important;
+    padding: 0 20px 20px !important;
+
+    > ytd-comments {
+      margin: 0 !important;
+    }
+  }
 }

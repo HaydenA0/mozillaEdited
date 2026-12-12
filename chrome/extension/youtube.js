@@ -93,3 +93,75 @@ function setUpBar() {
   setInterval(checkBar, 500);
 }
 setUpBar();
+
+// ---- Watch page: comments in a floating window ----------------------------
+// YouTube's comments section is moved out of the watch page into a floating
+// glass window (styles in userContent.css); a small "Comments" pill takes its place
+// under the video. The pill opens the window over a blurred backdrop; ✕,
+// Escape, a click on the backdrop or moving to another video closes it. It's
+// YouTube's own comments element, moved, so replies, likes and sorting work.
+let commentsPanel = null;
+let commentsButton = null;
+
+function el(tag, cls, text) {
+  let e = document.createElement(tag);
+  e.className = cls;
+  if (text) {
+    e.textContent = text;
+  }
+  return e;
+}
+
+function setCommentsOpen(open) {
+  document.documentElement.toggleAttribute("custom-comments-open", open);
+}
+
+function buildCommentsPanel() {
+  let backdrop = el("div", "custom-comments-backdrop");
+  backdrop.addEventListener("click", () => setCommentsOpen(false));
+  commentsPanel = el("div", "custom-comments-panel");
+  let header = el("div", "custom-comments-header");
+  let close = el("button", "custom-comments-close", "✕");
+  close.addEventListener("click", () => setCommentsOpen(false));
+  header.append(el("span", "", "Comments"), close);
+  commentsPanel.append(header, el("div", "custom-comments-body"));
+  // Inside ytd-app, not at the end of the page: YouTube's components ask for
+  // data (loading comments, more replies) with events that ytd-app handles,
+  // so outside it the comments never load.
+  (document.querySelector("ytd-app") ?? document.body).append(backdrop, commentsPanel);
+
+  commentsButton = el("button", "custom-comments-button", "Comments");
+  commentsButton.addEventListener("click", () => setCommentsOpen(true));
+}
+
+// Keep the comments in the window and the pill under the video; YouTube
+// re-renders parts of the watch page as you navigate.
+function placeComments() {
+  if (location.pathname != "/watch") {
+    return;
+  }
+  if (!commentsPanel) {
+    buildCommentsPanel();
+  }
+  let body = commentsPanel.querySelector(".custom-comments-body");
+  let comments = document.querySelector("ytd-watch-flexy #below ytd-comments#comments");
+  if (comments) {
+    comments.before(commentsButton);
+    body.replaceChildren(comments);
+  } else if (!commentsButton.isConnected) {
+    let metadata = document.querySelector("ytd-watch-flexy #below ytd-watch-metadata");
+    metadata?.after(commentsButton);
+  }
+}
+setInterval(placeComments, 1000);
+
+document.addEventListener("yt-navigate-finish", () => {
+  setCommentsOpen(false);
+  placeComments();
+});
+document.addEventListener("keydown", event => {
+  if (event.key == "Escape" && document.documentElement.hasAttribute("custom-comments-open")) {
+    event.stopPropagation();
+    setCommentsOpen(false);
+  }
+}, true);
