@@ -100,8 +100,7 @@ setUpBar();
 // working (expanding, replies, likes, sorting). Two small pills, "Description"
 // and "Comments", take the description box's place under the video and open
 // them over a dimmed backdrop; ✕, Escape, a click on the backdrop or moving to
-// another video closes them. The view count and upload time are read from the
-// description and shown in grey after the video title.
+// another video closes them.
 const windows = {}; // name -> { panel, body, button, onOpen }
 let backdrop = null;
 let pills = null;
@@ -154,18 +153,49 @@ function expandDescription() {
   windows.description.body.querySelector("#expand")?.click();
 }
 
-// "1.2M views · 4 years ago" after the title, from the description's info
-// line (as YouTube shows it collapsed). Read once per video, so expanding the
-// description (which switches to exact numbers) doesn't change it.
-function updateTitleMeta() {
-  let h1 = document.querySelector("ytd-watch-metadata #title h1");
-  let info = windows.description.body.querySelector("#info");
-  let video = new URLSearchParams(location.search).get("v");
-  if (!h1 || !info) {
+// The video's title on the video itself, at the frame's top-left (styles in
+// userContent.css; it shows and hides with the player's controls), followed
+// by "1.2M views · 4 years ago" from the description's info line as YouTube
+// shows it collapsed. Views and date are read once per video, so expanding
+// the description (which switches to exact numbers) doesn't change them.
+let videoTitle = null;
+let navigatedAt = 0;
+
+// The playing video's title, straight from YouTube's player, which always
+// knows what it's playing. The page's title lags behind when you move to
+// another video (it's still the previous one when the new one starts), so it's
+// only the fallback.
+function currentTitle() {
+  let id = new URLSearchParams(location.search).get("v");
+  try {
+    let data = document.querySelector("#movie_player")?.wrappedJSObject?.getVideoData?.();
+    if (data?.video_id == id && data.title) {
+      return data.title;
+    }
+  } catch (e) {}
+  return document.querySelector("ytd-watch-metadata #title h1 yt-formatted-string")?.textContent.trim();
+}
+
+function updateVideoTitle() {
+  let player = document.querySelector("#movie_player");
+  let title = currentTitle();
+  if (!player || !title) {
     return;
   }
-  let meta = h1.querySelector(".custom-title-meta") ?? h1.appendChild(el("span", "custom-title-meta"));
-  if (meta.dataset.video == video) {
+  if (!videoTitle) {
+    videoTitle = el("div", "custom-video-title");
+    videoTitle.append(el("span", "custom-video-title-text"), el("span", "custom-title-meta"));
+  }
+  if (videoTitle.parentElement != player) {
+    player.append(videoTitle);
+  }
+  let [text, meta] = videoTitle.children;
+  if (text.textContent != title) {
+    text.textContent = title;
+  }
+  let info = windows.description.body.querySelector("#info");
+  let video = new URLSearchParams(location.search).get("v");
+  if (!info || meta.dataset.video == video) {
     return;
   }
   let parts = [...info.querySelectorAll(":scope > span")]
@@ -198,7 +228,7 @@ function placeWatchWindows() {
   if (comments) {
     windows.comments.body.replaceChildren(comments);
   }
-  updateTitleMeta();
+  updateVideoTitle();
 }
 setInterval(placeWatchWindows, 1000);
 
@@ -280,4 +310,40 @@ function markNewBadges() {
   }
 }
 setInterval(markNewBadges, 1500);
+
+// ---- Watch page: controls, info and title follow the video's own frame ------
+// The player box is 16:9, but the picture inside isn't always (portrait,
+// square, 4:3, ultra-wide). The <video> element is sized to the picture, so
+// its box is the frame: its position goes into CSS variables that place the
+// progress bar, time and settings, the title on the video, and the info under
+// the video (userContent.css).
+function followVideoFrame() {
+  if (location.pathname != "/watch") {
+    return;
+  }
+  let player = document.querySelector("#movie_player");
+  let video = player?.querySelector("video.html5-main-video");
+  let frame = video?.getBoundingClientRect();
+  if (!frame?.width || !video.videoWidth) {
+    return;
+  }
+  let box = player.getBoundingClientRect();
+  let set = (target, name, px) => target.style.setProperty(name, Math.round(px) + "px");
+  set(player, "--custom-video-left", frame.left - box.left);
+  set(player, "--custom-video-top", frame.top - box.top);
+  set(player, "--custom-video-width", frame.width);
+  set(player, "--custom-video-height", frame.height);
+
+  // The info under the video lines up with the frame (in theatre mode the
+  // info column doesn't start where the player does).
+  let info = document.querySelector("ytd-watch-metadata");
+  let column = info?.parentElement?.getBoundingClientRect();
+  if (column) {
+    set(document.documentElement, "--custom-info-offset", Math.max(0, frame.left - column.left));
+    set(document.documentElement, "--custom-info-width", Math.min(frame.width, column.width));
+  }
+}
+setInterval(followVideoFrame, 500);
+window.addEventListener("resize", followVideoFrame);
+document.addEventListener("resize", followVideoFrame, true); // <video> gets a new size (quality/stream change)
 

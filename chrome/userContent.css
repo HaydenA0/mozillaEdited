@@ -385,13 +385,49 @@
     display: none !important;
   }
 
-  /* --- Views and upload time, grey, after the video title --- */
+  /* --- The title on the video: top-left of the video's frame, translucent
+     text on frosted glass, with views and upload time in grey after it.
+     Shows and hides with the player's controls. Replaces both the title
+     under the video and YouTube's own title bar (fullscreen). --- */
+  ytd-watch-metadata #title,
+  .ytp-chrome-top {
+    display: none !important;
+  }
+  .custom-video-title {
+    position: absolute !important;
+    z-index: 60 !important;
+    left: calc(var(--custom-video-left, 0px) + 16px) !important;
+    top: calc(var(--custom-video-top, 0px) + 14px) !important;
+    max-width: calc(var(--custom-video-width, 100%) - 32px) !important;
+    box-sizing: border-box !important;
+    padding: 6px 12px !important;
+    border-radius: 10px !important;
+    background: rgb(0 0 0 / 0.22) !important;
+    backdrop-filter: blur(10px) saturate(1.4) !important;
+    color: rgb(255 255 255 / 0.85) !important;
+    font: 600 18px/1.3 Roboto, Arial, sans-serif !important;
+    text-shadow: 0 1px 8px rgb(0 0 0 / 0.4) !important;
+    pointer-events: none !important;
+    opacity: 1 !important;
+    transition: opacity 250ms ease !important;
+  }
+  .ytp-autohide .custom-video-title {
+    opacity: 0 !important;
+  }
   .custom-title-meta {
-    margin-left: 12px !important;
-    font-size: 14px !important;
+    margin-left: 10px !important;
+    font-size: 13px !important;
     font-weight: 400 !important;
-    color: var(--yt-spec-text-secondary) !important;
+    color: rgb(255 255 255 / 0.55) !important;
     white-space: nowrap !important;
+  }
+
+  /* --- The info under the video (channel, like/dislike, the pills) lines up
+     with the video's frame (offset and width from youtube.js) --- */
+  ytd-watch-metadata {
+    margin-left: var(--custom-info-offset, 0px) !important;
+    width: var(--custom-info-width, auto) !important;
+    max-width: 100% !important;
   }
 
   /* --- Watch page buttons: no Share, no Save, no ⋮ (under the video, or on
@@ -448,10 +484,12 @@
      part is see-through glass. The time and settings sit above it and show
      only while the mouse is over the bottom strip. YouTube sets the bar's
      position inline, hence !important. --- */
+  /* Spans the video's own frame, not the 16:9 player box (the frame's
+     position comes from chrome/extension/youtube.js). */
   .ytp-chrome-bottom {
-    left: 0 !important;
-    bottom: 0 !important;
-    width: 100% !important;
+    left: var(--custom-video-left, 0px) !important;
+    width: var(--custom-video-width, 100%) !important;
+    bottom: calc(100% - var(--custom-video-top, 0px) - var(--custom-video-height, 100%)) !important;
   }
   .ytp-gradient-bottom {
     display: none !important;
