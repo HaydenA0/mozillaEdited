@@ -401,6 +401,12 @@
       gBrowser.removeTab(this.tabs[this.index], { animate: false });
     },
 
+    // Reopen the last closed tab; refresh() selects it and fades its tile in.
+    reopenClosed() {
+      this.reopening = true;
+      document.getElementById("History:UndoCloseTab").doCommand();
+    },
+
     // Tabs opened or closed while open: rebuild, keeping the selection's place.
     refresh() {
       if (this.state != "open") {
@@ -411,7 +417,17 @@
         this.close();
         return;
       }
-      this.select(Math.min(this.index, this.tabs.length - 1));
+      let reopened = this.tabs.indexOf(this.reopened);
+      this.reopened = null;
+      if (reopened != -1) {
+        this.select(reopened);
+        this.tiles[reopened].animate(
+          [{ opacity: 0, transform: "scale(0.5)" }, { opacity: 1, transform: "none" }],
+          { duration: 350, easing: POP_EASE }
+        );
+      } else {
+        this.select(Math.min(this.index, this.tabs.length - 1));
+      }
       this.root.focus();
     },
 
@@ -469,6 +485,13 @@
         }
         switcher.closeSelected();
         break;
+      case "t":
+      case "T":
+        if (!e.ctrlKey || !e.shiftKey) {
+          return;
+        }
+        switcher.reopenClosed();
+        break;
       case "m":
       case "M":
         if (e.ctrlKey || e.altKey) {
@@ -508,6 +531,13 @@
     if (switcher.state == "open" && i != -1 &&
         e.detail.changed.some(a => a in SOUND_ICONS)) {
       switcher.updateSound(switcher.tiles[i], e.target);
+    }
+  });
+  // Remember the tab Ctrl+Shift+T brought back, for refresh() to pick it.
+  gBrowser.tabContainer.addEventListener("TabOpen", e => {
+    if (switcher.reopening) {
+      switcher.reopening = false;
+      switcher.reopened = e.target;
     }
   });
   // The closing tab is still listed while TabClose runs, so refresh after it.
