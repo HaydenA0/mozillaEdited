@@ -588,4 +588,11 @@
     }
   }
 
+  /* --- No live chat or chat replay (live streams and past streams): the
+     chat frame, its sidebar slot and its "show chat replay" button --- */
+  ytd-watch-flexy :is(#chat-container, #chat, ytd-live-chat-frame),
+  ytd-live-chat-frame #show-hide-button {
+    display: none !important;
+  }
+
 }
