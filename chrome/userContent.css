@@ -124,8 +124,7 @@
   ytd-rich-item-renderer #avatar-container,
   ytd-rich-item-renderer #avatar-link,
   ytd-video-renderer #channel-thumbnail,
-  ytd-video-owner-renderer #avatar,
-  yt-decorated-avatar-view-model,
+  yt-decorated-avatar-view-model:not(ytd-watch-metadata *),
   .yt-lockup-metadata-view-model__avatar,
   .yt-lockup-metadata-view-model-wiz__avatar {
     display: none !important;
@@ -252,10 +251,12 @@
   ytd-watch-flexy #below > ytd-comments#comments {
     display: none !important; /* before the script moves them */
   }
+  /* The pills sit in the button row, right after like/dislike. */
   .custom-window-pills {
     display: flex !important;
+    align-items: center !important;
     gap: 8px !important;
-    margin: 12px 0 !important;
+    margin: 0 0 0 8px !important;
   }
   .custom-window-button {
     padding: 8px 18px !important;
@@ -636,4 +637,15 @@
   [class*="hype" i] {
     display: none !important;
   }
+
+  /* --- Watch page: no Join button; the channel picture as a rounded square
+     (Home and search keep hiding channel pictures) --- */
+  ytd-watch-metadata #sponsor-button,
+  ytd-watch-metadata :is(yt-button-view-model, ytd-button-renderer, button-view-model):has(button[aria-label^="Join"]) {
+    display: none !important;
+  }
+  ytd-watch-metadata #owner :is(#avatar, #avatar *, yt-decorated-avatar-view-model, yt-decorated-avatar-view-model *) {
+    border-radius: 8px !important;
+  }
+
 }

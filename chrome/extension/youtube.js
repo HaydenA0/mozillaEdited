@@ -98,8 +98,8 @@ setUpBar();
 // YouTube's own description and comments elements are moved out of the watch
 // page into floating glass windows (styles in userContent.css), so they keep
 // working (expanding, replies, likes, sorting). Two small pills, "Description"
-// and "Comments", take the description box's place under the video and open
-// them over a dimmed backdrop; ✕, Escape, a click on the backdrop or moving to
+// and "Comments", sit next to like/dislike and open them over a dimmed
+// backdrop; ✕, Escape, a click on the backdrop or moving to
 // another video closes them.
 const windows = {}; // name -> { panel, body, button, onOpen }
 let backdrop = null;
@@ -224,8 +224,16 @@ function placeWatchWindows() {
   }
   let description = document.querySelector("ytd-watch-metadata #description");
   if (description) {
-    description.before(pills);
     windows.description.body.replaceChildren(description);
+  }
+  // The pills go in the button row, right after like/dislike (falling back
+  // to where the description was).
+  let row = document.querySelector("ytd-watch-metadata #actions #top-level-buttons-computed") ??
+    document.querySelector("ytd-watch-metadata #actions");
+  if (row) {
+    if (pills.parentElement != row) {
+      row.append(pills);
+    }
   } else if (!pills.isConnected) {
     document.querySelector("ytd-watch-metadata #bottom-row")?.append(pills);
   }
