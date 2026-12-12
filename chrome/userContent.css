@@ -119,4 +119,60 @@
     background: transparent !important;
   }
 
+  /* --- No channel icons: next to titles in the grid and search results,
+     and under the player --- */
+  ytd-rich-item-renderer #avatar-container,
+  ytd-rich-item-renderer #avatar-link,
+  ytd-video-renderer #channel-thumbnail,
+  ytd-video-owner-renderer #avatar,
+  yt-decorated-avatar-view-model,
+  .yt-lockup-metadata-view-model__avatar,
+  .yt-lockup-metadata-view-model-wiz__avatar {
+    display: none !important;
+  }
+
+  /* --- Lower contrast: softer text on a lifted black; thumbnails toned
+     down, back to full colour under the mouse --- */
+  html {
+    --yt-spec-base-background: #181818 !important;
+    --yt-spec-text-primary: rgb(215 215 215) !important;
+    --yt-spec-text-secondary: rgb(145 145 145) !important;
+  }
+  ytd-thumbnail img,
+  yt-thumbnail-view-model img {
+    filter: brightness(0.88) contrast(0.9) saturate(0.9) !important;
+    transition: filter 300ms ease !important;
+  }
+  [custom-glow-active] :is(ytd-thumbnail, yt-thumbnail-view-model) img {
+    filter: none !important;
+  }
+
+  /* --- Hover glow: the hovered video's thumbnail, blurred into a coloured
+     glow behind its card. The extension (chrome/extension/youtube.js) marks
+     the hovered card [custom-glow-active] and sets --custom-glow to its
+     thumbnail; the mark stays while YouTube's preview plays over it. --- */
+  ytd-rich-item-renderer,
+  ytd-video-renderer,
+  ytd-compact-video-renderer,
+  ytd-grid-video-renderer {
+    position: relative !important;
+    isolation: isolate !important;
+
+    &::before {
+      content: "" !important;
+      position: absolute !important;
+      inset: -16px !important;
+      z-index: -1 !important;
+      border-radius: 24px !important;
+      background: var(--custom-glow, none) center / cover no-repeat !important;
+      filter: blur(40px) saturate(1.8) !important;
+      opacity: 0 !important;
+      transition: opacity 350ms ease !important;
+      pointer-events: none !important;
+    }
+    &[custom-glow-active]::before {
+      opacity: 0.55 !important;
+    }
+  }
+
 }
