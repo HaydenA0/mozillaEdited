@@ -618,3 +618,30 @@ findbar {
   opacity: 0.7;
 }
 
+/* --- Menus (right-click, menu bar) and <select> drop-downs: glass look ---
+   Popups are separate windows, so a backdrop blur can't see the page behind
+   them; the tint is more opaque than the other glass to keep text readable.
+   Needs a compositor with alpha (sway has one); without it Firefox falls
+   back to square, opaque menus on its own. */
+menupopup {
+  --panel-background-color: light-dark(rgb(250 250 252 / 0.82), rgb(28 27 34 / 0.82)) !important;
+  --panel-text-color: light-dark(#15141a, #fbfbfe) !important;
+  --panel-border-color: light-dark(rgb(255 255 255 / 0.5), rgb(255 255 255 / 0.12)) !important;
+  --panel-border-radius: var(--glass-radius) !important;
+  --panel-box-shadow-margin: 12px !important;
+  --panel-box-shadow: 0 6px 18px rgb(0 0 0 / 0.35) !important;
+  --menuitem-border-radius: 6px !important;
+  --menuitem-margin: 0 4px !important;
+
+  &::part(content) {
+    background-image: var(--glass-sheen) !important;
+  }
+  > :is(menuitem, menu)[_moz-menuactive]:not([disabled]) {
+    color: inherit !important;
+    background-color: light-dark(rgb(0 0 0 / 0.08), rgb(255 255 255 / 0.1)) !important;
+  }
+  > menuseparator::before {
+    border-top-color: light-dark(rgb(0 0 0 / 0.1), rgb(255 255 255 / 0.1)) !important;
+  }
+}
+
