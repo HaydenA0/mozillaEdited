@@ -304,6 +304,13 @@
     display: none !important;
   }
 
+  /* --- No Premium promotions (also marked by text in youtube.js) --- */
+  [custom-hide],
+  :is(ytd-banner-promo-renderer, ytd-statement-banner-renderer, ytd-mealbar-promo-renderer,
+    ytd-primetime-promo-renderer, ytd-brand-video-shelf-renderer) {
+    display: none !important;
+  }
+
   /* --- Search results: the same cards, as a grid; anything that isn't a
      video (channels, shelves, ...) takes a full row. No header: the Filters
      button and the space it takes go to the thumbnails. --- */

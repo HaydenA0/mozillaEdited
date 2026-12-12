@@ -630,3 +630,19 @@ function updateCards() {
 }
 setInterval(updateCards, 1500);
 document.addEventListener("yt-navigate-finish", () => setTimeout(updateCards, 500));
+
+// ---- No Premium promotions ---------------------------------------------------
+// Sections and banners selling Premium ("Your sport highlights from anywhere
+// with Premium", ...) are marked [custom-hide] by their text, whatever
+// YouTube calls their element; userContent.css also hides the known banner
+// types by name.
+const PROMO_PLACES = "ytd-rich-section-renderer, ytd-shelf-renderer, ytd-statement-banner-renderer, " +
+  "ytd-banner-promo-renderer, ytd-item-section-renderer > #contents > :not(ytd-video-renderer, yt-lockup-view-model)";
+function hidePromos() {
+  for (let section of document.querySelectorAll(PROMO_PLACES)) {
+    if (!section.hasAttribute("custom-hide") && /\bpremium\b/i.test(section.textContent)) {
+      section.setAttribute("custom-hide", "");
+    }
+  }
+}
+setInterval(hidePromos, 1500);
