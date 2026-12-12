@@ -57,8 +57,10 @@
   // window edges and a preview of the selected tab in the middle. Then
   // Ctrl+Tab / Ctrl+Shift+Tab or the arrow keys move, the mouse selects by
   // hovering, Enter or a click switches, Escape or a click outside cancels,
-  // Ctrl+W closes the selected tab and keeps the switcher open.
-  const HOLD_MS = 250;
+  // Ctrl+W closes the selected tab and keeps the switcher open, Ctrl+Shift+T
+  // reopens the last closed tab, which fades in as the selected tile. Tabs playing
+  // sound (or muted) carry a speaker badge; M mutes/unmutes the selected tab.
+  const HOLD_MS = 200; // shorter starts catching quick taps
   const HTML = "http://www.w3.org/1999/xhtml";
   const DEFAULT_ICON = "chrome://global/skin/icons/defaultFavicon.svg";
   // Previews: snapshots at the preview's own resolution (Firefox's thumbnail
