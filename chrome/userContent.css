@@ -377,6 +377,14 @@
     display: none !important;
   }
 
+  /* --- Fullscreen: no quick-action buttons (like, dislike, comments,
+     share, more actions) over the video --- */
+  .ytp-fullscreen-quick-actions,
+  .ytp-quick-actions,
+  .ytp-overlay-bottom-right:has(:is(like-button-view-model, dislike-button-view-model, [aria-label="Share"])) {
+    display: none !important;
+  }
+
   /* --- Views and upload time, grey, after the video title --- */
   .custom-title-meta {
     margin-left: 12px !important;
