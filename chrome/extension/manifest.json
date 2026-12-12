@@ -1,0 +1,22 @@
+{
+  "manifest_version": 2,
+  "name": "firefoxCustomization page scripts",
+  "description": "Per-site scripts for this setup. Loaded as a temporary add-on on every start by userChrome.js; styles live in userContent.css.",
+  "version": "1.0",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "page-scripts@firefoxcustomization"
+    }
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "*://*.youtube.com/*"
+      ],
+      "js": [
+        "youtube.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ]
+}

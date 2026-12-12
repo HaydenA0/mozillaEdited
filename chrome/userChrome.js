@@ -1206,6 +1206,25 @@
     };
   }
 
+  // ---- Page scripts (the extension in chrome/extension) ----------------------
+  // Firefox won't run profile scripts inside web pages, but this privileged
+  // script can load a small extension from the profile folder as a temporary
+  // add-on: unsigned, reloaded fresh on every start, gone at shutdown. Its
+  // content scripts hold the per-site behaviour (styles stay in userContent.css).
+  const PAGE_SCRIPTS_ID = "page-scripts@firefoxcustomization";
+  (async () => {
+    let dir = Services.dirsvc.get("UChrm", Ci.nsIFile);
+    dir.append("extension");
+    if (!dir.exists()) {
+      return;
+    }
+    const { AddonManager } = ChromeUtils.importESModule("resource://gre/modules/AddonManager.sys.mjs");
+    let existing = await AddonManager.getAddonByID(PAGE_SCRIPTS_ID);
+    if (!existing?.temporarilyInstalled) { // another window may have loaded it
+      await AddonManager.installTemporaryAddon(dir);
+    }
+  })().catch(e => console.error("page scripts:", e));
+
   // Firefox only reads a keyset when it's inserted, so re-insert it.
   keyset.parentNode.insertBefore(keyset, keyset.nextSibling);
 })();
