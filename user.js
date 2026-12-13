@@ -71,3 +71,9 @@ user_pref("widget.non-native-theme.scrollbar.size.override", 5);
 // --- Shift+click opens links in a background tab (userChrome.js turns
 // Firefox's "new window" into "tab"; this keeps such tabs in the background) ---
 user_pref("browser.tabs.loadInBackground", true);
+
+// --- WebGPU: on (off by default on Linux in this Firefox). Pages that ask
+// for performance get the NVIDIA card through Vulkan, low-power ones the
+// Intel (when Firefox is started without launcher/firefox, which puts all of
+// it on the NVIDIA card). ---
+user_pref("dom.webgpu.enabled", true);
