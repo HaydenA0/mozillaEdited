@@ -1,0 +1,12 @@
+#!/bin/sh
+# Starts Firefox drawn on the NVIDIA card instead of the Intel one: the
+# Intel GPU (TigerLake-H GT1) is too small for blur-heavy pages and big web
+# apps (AI Studio). Video is decoded by the CPU: NVIDIA's decoder would need
+# Firefox's video-decoding sandbox turned off, and decoding on the Intel GPU
+# doesn't work while Firefox draws on the NVIDIA one.
+#
+# NVIDIA hardware decoding instead (sandbox off), add:
+#   export LIBVA_DRIVER_NAME=nvidia NVD_BACKEND=direct MOZ_DISABLE_RDD_SANDBOX=1
+# and in user.js: media.hardware-video-decoding.force-enabled = true.
+export __NV_PRIME_RENDER_OFFLOAD=1 __VK_LAYER_NV_optimus=NVIDIA_only __GLX_VENDOR_LIBRARY_NAME=nvidia
+exec /usr/lib/firefox/firefox "$@"
