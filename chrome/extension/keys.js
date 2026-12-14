@@ -1,7 +1,9 @@
-// j scrolls down and k scrolls up, on every page, except while typing (text
-// fields, search boxes, editable areas). Taken before the page sees the key,
-// so sites' own j/k shortcuts (YouTube's 10-second rewind and pause, ...)
-// don't fire as well.
+// j scrolls down and k scrolls up, h goes back in history and l forward, on
+// every page, except while typing (text fields, search boxes, editable
+// areas). Taken before the page sees the key, so sites' own shortcuts on
+// these keys (YouTube's 10-second rewind and skip, pause, ...) don't fire as
+// well. h and l ask userChrome.js to go back/forward (through a relay it puts
+// in each tab), so the glass arrow shows as for any other back/forward.
 //
 // Wrapped so its names stay its own: the extension's content scripts share
 // one scope, and a name declared twice stops the later script from running.
@@ -41,12 +43,16 @@
   }
 
   window.addEventListener("keydown", event => {
-    if ((event.key != "j" && event.key != "k") || event.ctrlKey || event.altKey || event.metaKey ||
+    if (!"jkhl".includes(event.key) || event.key.length != 1 || event.ctrlKey || event.altKey || event.metaKey ||
         typing(event.composedPath()[0] ?? event.target)) {
       return;
     }
     event.preventDefault();
     event.stopImmediatePropagation();
+    if (event.key == "h" || event.key == "l") {
+      window.dispatchEvent(new Event(event.key == "h" ? "custom-history-back" : "custom-history-forward"));
+      return;
+    }
     let box = scrollTarget();
     // Quick presses (or a held key) add up: each starts from where the last
     // one was heading, not from wherever the smooth scroll has got to.

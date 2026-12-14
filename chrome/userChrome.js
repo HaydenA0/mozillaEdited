@@ -1222,6 +1222,25 @@
     },
   });
 
+  // ---- h / l from pages: back / forward --------------------------------------
+  // The extension's keys.js turns h and l into "custom-history-back/forward"
+  // events in the page; this relay, put in every tab of the window, passes
+  // them here, so they go through Firefox's own back/forward (and show the
+  // glass arrow). Pages could send these events themselves, but they can go
+  // back with history.back() anyway.
+  const HISTORY_RELAY = `
+    for (let type of ["custom-history-back", "custom-history-forward"]) {
+      // Capture: the event is sent at the page's window and doesn't bubble.
+      addEventListener(type, () => sendAsyncMessage("custom:history", type.endsWith("back") ? "back" : "forward"), true, true);
+    }`;
+  window.messageManager.loadFrameScript(
+    "data:application/javascript;charset=utf-8," + encodeURIComponent(HISTORY_RELAY), true);
+  window.messageManager.addMessageListener("custom:history", message => {
+    if (message.target == gBrowser.selectedBrowser) {
+      BrowserCommands[message.data == "back" ? "back" : "forward"]();
+    }
+  });
+
   // Firefox only reads a keyset when it's inserted, so re-insert it.
   keyset.parentNode.insertBefore(keyset, keyset.nextSibling);
 })();
