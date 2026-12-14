@@ -53,6 +53,30 @@ function outline(e, depth = 0) {
   if (depth < 14 && e.children.length) node.kids = [...e.children].slice(0, 10).map(c => outline(c, depth + 1));
   return node;
 }
+// Every box that can scroll sideways (and so may show a horizontal
+// scrollbar), the page itself included: how much wider its content is, and
+// its overflow settings.
+function sidewaysScrollers() {
+  let found = [];
+  for (let e of [document.documentElement, document.body, ...document.querySelectorAll("body *")]) {
+    if (!e || e.scrollWidth <= e.clientWidth + 1) {
+      continue;
+    }
+    let cs = getComputedStyle(e);
+    let page = e == document.documentElement || e == document.body;
+    if (!page && !/auto|scroll/.test(cs.overflowX)) {
+      continue;
+    }
+    let r = e.getBoundingClientRect();
+    found.push({ ...describe(e, cs, r), overflowX: cs.overflowX, scrollbarWidth: cs.scrollbarWidth,
+      contentWidth: e.scrollWidth, boxWidth: e.clientWidth, scrolledX: Math.round(e.scrollLeft) });
+    if (found.length >= 15) {
+      break;
+    }
+  }
+  return found;
+}
+
 function cardOutlines() {
   let lists = {
     search: "ytd-search ytd-video-renderer, ytd-search yt-lockup-view-model",
@@ -101,6 +125,7 @@ document.addEventListener("keydown", event => {
       htmlAttributes: [...document.documentElement.attributes].map(a => a.name + "=" + a.value.slice(0, 20)),
       points,
       cards: cardOutlines(),
+      sideways: sidewaysScrollers(),
     },
   });
 });
