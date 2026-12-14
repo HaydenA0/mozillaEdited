@@ -46,6 +46,15 @@
         "keys.js"
       ],
       "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "pinch.js"
+      ],
+      "run_at": "document_start"
     }
   ],
   "permissions": [

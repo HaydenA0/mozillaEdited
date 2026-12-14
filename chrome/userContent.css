@@ -15,6 +15,12 @@
 :root {
   scrollbar-color: rgb(140 140 155 / 0.45) transparent;
 }
+/* While pinch-zoomed with the touchpad (pinch.js marks the page), no page
+   scrollbars: zooming in adds a bottom one for panning sideways, and CSS
+   can't hide one without the other. Panning with the touchpad still works. */
+html[custom-pinched] {
+  scrollbar-width: none !important;
+}
 
 /* ===================== YouTube ===================== */
 @-moz-document domain(youtube.com) {
