@@ -1,12 +1,33 @@
 #!/bin/sh
 # Starts Firefox drawn on the NVIDIA card instead of the Intel one: the
 # Intel GPU (TigerLake-H GT1) is too small for blur-heavy pages and big web
-# apps (AI Studio). Video is decoded by the CPU: NVIDIA's decoder would need
-# Firefox's video-decoding sandbox turned off, and decoding on the Intel GPU
-# doesn't work while Firefox draws on the NVIDIA one.
+# apps (AI Studio). On battery it stays on the Intel GPU instead, since the
+# NVIDIA card would stay awake the whole time Firefox is open. Decided when
+# Firefox starts: plugging in or out later takes a Firefox restart.
 #
-# NVIDIA hardware decoding instead (sandbox off), add:
+# On the NVIDIA card, video is decoded by the CPU: NVIDIA's decoder would
+# need Firefox's video-decoding sandbox turned off, and decoding on the Intel
+# GPU doesn't work while Firefox draws on the NVIDIA one. For NVIDIA hardware
+# decoding instead (sandbox off), add to the plugged-in branch:
 #   export LIBVA_DRIVER_NAME=nvidia NVD_BACKEND=direct MOZ_DISABLE_RDD_SANDBOX=1
 # and in user.js: media.hardware-video-decoding.force-enabled = true.
-export __NV_PRIME_RENDER_OFFLOAD=1 __VK_LAYER_NV_optimus=NVIDIA_only __GLX_VENDOR_LIBRARY_NAME=nvidia
+
+POWER_SUPPLIES=${POWER_SUPPLIES:-/sys/class/power_supply}
+
+# Plugged in: a mains adapter or a USB-C charger is online (or there's no
+# battery at all).
+plugged_in() {
+  battery=no
+  for supply in "$POWER_SUPPLIES"/*; do
+    case "$(cat "$supply/type" 2>/dev/null)" in
+      Mains|USB) [ "$(cat "$supply/online" 2>/dev/null)" = 1 ] && return 0 ;;
+      Battery) battery=yes ;;
+    esac
+  done
+  [ "$battery" = no ]
+}
+
+if plugged_in; then
+  export __NV_PRIME_RENDER_OFFLOAD=1 __VK_LAYER_NV_optimus=NVIDIA_only __GLX_VENDOR_LIBRARY_NAME=nvidia
+fi
 exec /usr/lib/firefox/firefox "$@"
