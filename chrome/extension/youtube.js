@@ -646,3 +646,20 @@ function hidePromos() {
   }
 }
 setInterval(hidePromos, 1500);
+
+// ---- No members-only videos in the feed -------------------------------------
+// Feed cards (Home, Subscriptions, channel pages) with a "Members only" badge
+// are marked [custom-members-only]. Only badges are read, so a video titled
+// "members only" stays. Checked again every pass: YouTube reuses cards.
+const MEMBERS_BADGE = "badge-shape, ytd-badge-supported-renderer, [class*='badge' i]";
+function hideMembersOnly() {
+  for (let card of document.querySelectorAll("ytd-rich-item-renderer")) {
+    let membersOnly = !!card.querySelector("[class*='members-only' i]") ||
+      [...card.querySelectorAll(MEMBERS_BADGE)].some(badge => /\bmembers\s+only\b/i.test(badge.textContent));
+    if (card.hasAttribute("custom-members-only") != membersOnly) {
+      card.toggleAttribute("custom-members-only", membersOnly);
+    }
+  }
+}
+setInterval(hideMembersOnly, 1500);
+document.addEventListener("yt-navigate-finish", () => setTimeout(hideMembersOnly, 500));

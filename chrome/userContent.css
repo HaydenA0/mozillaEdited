@@ -310,8 +310,10 @@ html[custom-pinched] {
     display: none !important;
   }
 
-  /* --- No Premium promotions (also marked by text in youtube.js) --- */
+  /* --- No Premium promotions (also marked by text in youtube.js), no
+     members-only videos in the feed (marked by their badge) --- */
   [custom-hide],
+  [custom-members-only],
   :is(ytd-banner-promo-renderer, ytd-statement-banner-renderer, ytd-mealbar-promo-renderer,
     ytd-primetime-promo-renderer, ytd-brand-video-shelf-renderer) {
     display: none !important;
