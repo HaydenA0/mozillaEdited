@@ -578,7 +578,12 @@
       this.text.append(this.title, this.site);
       this.root.append(this.iconBox, this.text);
       document.body.appendChild(this.root);
-      gBrowser.tabContainer.addEventListener("TabSelect", e => this.show(e.target));
+      gBrowser.tabContainer.addEventListener("TabSelect", e => {
+        // Not for the tab dots' hover previews (or switching back after one).
+        if (!tabDots.home) {
+          this.show(e.target);
+        }
+      });
       gBrowser.tabContainer.addEventListener("TabAttrModified", e => {
         if (e.target == this.tab && this.root.matches(":popover-open") && !this.fadeOut &&
             e.detail.changed.some(a => a == "label" || a == "image")) {
@@ -1182,12 +1187,15 @@
   // the same icon (the same site, mostly) share one dot, drawn as a stack.
   // Clicking a dot switches to its tab (a stack's most recently used one);
   // hovering a stack fans its tabs out upwards, icon and title, nearest first,
-  // to pick one. The bar stays up, following tabs as they open, close and
-  // change, until Ctrl+. hides it again.
+  // to pick one. Hovering a row shows that tab already, as a preview: click
+  // to stay on it; leave the stack and the tab you were on comes back. The
+  // bar stays up, following tabs as they open, close and change, until
+  // Ctrl+. hides it again.
   let tabDots = {
     root: el("div", "custom-tab-dots"),
     hiding: null,
     shape: "", // what's drawn now, so changes that don't show skip a rebuild
+    home: null, // while previewing a tab: the one to come back to
 
     init() {
       this.root.popover = "manual";
@@ -1220,6 +1228,7 @@
 
     toggle() {
       if (this.shown()) {
+        this.endPreview();
         let done = () => { this.hiding = null; };
         this.hiding = popOut(this.root, "translateY(10px) scale(0.9)");
         this.hiding.finished.then(done, done);
@@ -1247,6 +1256,27 @@
       return [...groups.values()];
     },
 
+    preview(tab) {
+      this.home ??= gBrowser.selectedTab;
+      gBrowser.selectedTab = tab;
+    },
+
+    // Back to the tab from before the preview (unless it closed meanwhile).
+    endPreview() {
+      if (this.home && !this.home.closing && this.home.isConnected) {
+        gBrowser.selectedTab = this.home;
+      }
+      this.home = null;
+      this.render();
+    },
+
+    // Stay on the previewed tab.
+    commit(tab) {
+      gBrowser.selectedTab = tab;
+      this.home = null;
+      this.render();
+    },
+
     icon(id) {
       let img = iconImg(id.icon);
       if (id.iconLookup) {
@@ -1261,6 +1291,11 @@
 
     render() {
       if (!this.shown()) {
+        return;
+      }
+      // During a preview the bar keeps showing the tab you came from as
+      // current, and rebuilding would drop the hovered list.
+      if (this.home) {
         return;
       }
       let current = gBrowser.selectedTab;
@@ -1284,16 +1319,18 @@
         let list = el("div", "custom-tab-stack-list");
         dot.classList.add("stacked");
         dot.addEventListener("click", () => {
-          gBrowser.selectedTab = group.map(e => e.tab).sort((a, b) => b.lastAccessed - a.lastAccessed)[0];
+          this.commit(group.map(e => e.tab).sort((a, b) => b.lastAccessed - a.lastAccessed)[0]);
         });
         for (let { tab, id } of group) {
           let row = el("button", tab == current ? "custom-tab-stack-row selected" : "custom-tab-stack-row");
           let title = el("span", "");
           title.textContent = id.title;
           row.append(this.icon(id), title);
-          row.addEventListener("click", () => { gBrowser.selectedTab = tab; });
+          row.addEventListener("mouseenter", () => this.preview(tab));
+          row.addEventListener("click", () => this.commit(tab));
           list.append(row);
         }
+        stack.addEventListener("mouseleave", () => this.endPreview());
         stack.append(list, dot);
         return stack;
       }));
