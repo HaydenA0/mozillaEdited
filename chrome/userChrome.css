@@ -890,6 +890,38 @@ notification-message {
   position: relative;
   display: flex;
 }
+/* Hold and drag to swap: the carried dot or row is lifted, the one it
+   would swap with is outlined. */
+.custom-tab-dots .dragging {
+  position: relative;
+  z-index: 2;
+  cursor: grabbing;
+  transition: none;
+}
+.custom-tab-dot.dragging,
+.custom-tab-stack.dragging > .custom-tab-dot {
+  scale: 1.25;
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.35);
+}
+.custom-tab-stack-row.dragging {
+  background: light-dark(rgb(255 255 255 / 0.7), rgb(255 255 255 / 0.2));
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.3);
+}
+.custom-tab-dots .drop-target {
+  outline: 2px dashed AccentColor;
+  outline-offset: 1px;
+}
+.custom-tab-stack.drop-target {
+  border-radius: 50%;
+}
+/* Lifted as it is: no extra hover growth on top. */
+.custom-tab-stack.dragging > .custom-tab-dot {
+  transform: none;
+}
+/* Specific enough to beat the hover rule below. */
+.custom-tab-dots.moving .custom-tab-stack > .custom-tab-stack-list {
+  visibility: hidden;
+}
 /* Above its dot, nearest tab at the bottom. The bottom padding bridges the
    gap so the pointer can move up into it without it closing. */
 .custom-tab-stack-list {
@@ -908,7 +940,8 @@ notification-message {
   transform: translateY(6px);
   transition: opacity 150ms ease, transform 150ms cubic-bezier(0.2, 0, 0, 1), visibility 0s 150ms;
 
-  .custom-tab-stack:hover > & {
+  .custom-tab-stack:hover > &,
+  .custom-tab-stack.holding > & {
     visibility: visible;
     opacity: 1;
     transform: none;

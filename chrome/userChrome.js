@@ -1188,14 +1188,21 @@
   // Clicking a dot switches to its tab (a stack's most recently used one);
   // hovering a stack fans its tabs out upwards, icon and title, nearest first,
   // to pick one. Hovering a row shows that tab already, as a preview: click
-  // to stay on it; leave the stack and the tab you were on comes back. The
-  // bar stays up, following tabs as they open, close and change, until
-  // Ctrl+. hides it again.
+  // to stay on it; leave the stack and the tab you were on comes back.
+  // Press and hold a dot (or a row in a stack) and drag it onto another to
+  // swap the two; tabs are reordered to match (a dot's tabs move together,
+  // so a site's tabs end up side by side). The bar stays up, following tabs
+  // as they open, close and change, until Ctrl+. hides it again.
+  const DOT_HOLD_MS = 250; // press this long to pick a dot up
+  const DOT_SLOP_PX = 6; // moving further before that is not a hold
   let tabDots = {
     root: el("div", "custom-tab-dots"),
     hiding: null,
     shape: "", // what's drawn now, so changes that don't show skip a rebuild
     home: null, // while previewing a tab: the one to come back to
+    tabsOf: new WeakMap(), // dot, stack or row -> its tabs
+    drag: null,
+    justDropped: false,
 
     init() {
       this.root.popover = "manual";
@@ -1220,6 +1227,139 @@
           this.render();
         }
       });
+      this.root.addEventListener("pointerdown", e => this.press(e));
+      this.root.addEventListener("pointermove", e => this.move(e));
+      this.root.addEventListener("pointerup", () => this.release(true));
+      this.root.addEventListener("pointercancel", () => this.release(false));
+      // A hold isn't a click, whether or not it ended in a swap.
+      this.root.addEventListener("click", e => {
+        if (this.justDropped) {
+          this.justDropped = false;
+          e.preventDefault();
+          e.stopPropagation();
+        }
+      }, true);
+    },
+
+    // ---- Hold and drag to swap ----
+    press(e) {
+      if (e.button != 0) {
+        return;
+      }
+      let row = e.target.closest(".custom-tab-stack-row");
+      let item = row ?? e.target.closest(".custom-tab-dots > *");
+      if (!item || (!row && e.target.closest(".custom-tab-stack-list"))) {
+        return;
+      }
+      this.drag = {
+        item, row: !!row, x: e.clientX, y: e.clientY, pointer: e.pointerId, active: false, target: null,
+        timer: setTimeout(() => this.pickUp(), DOT_HOLD_MS),
+      };
+    },
+
+    pickUp() {
+      let { item, row, pointer } = this.drag;
+      this.drag.active = true;
+      item.setPointerCapture(pointer);
+      item.classList.add("dragging");
+      // Keep the stack's list open while one of its rows is carried; hide
+      // lists while a whole dot is.
+      if (row) {
+        item.closest(".custom-tab-stack").classList.add("holding");
+      } else {
+        this.root.classList.add("moving");
+      }
+    },
+
+    // The dots (or rows) the carried one can swap with.
+    swapCandidates() {
+      let { item, row } = this.drag;
+      return [...(row ? item.parentNode : this.root).children].filter(c => c != item);
+    },
+
+    move(e) {
+      let drag = this.drag;
+      if (!drag) {
+        return;
+      }
+      if (!drag.active) {
+        if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > DOT_SLOP_PX) {
+          clearTimeout(drag.timer);
+          this.drag = null;
+        }
+        return;
+      }
+      // Rows move up and down, dots sideways.
+      drag.item.style.transform = drag.row
+        ? `translateY(${e.clientY - drag.y}px)`
+        : `translateX(${e.clientX - drag.x}px)`;
+      let target = this.swapCandidates().find(c => {
+        let r = c.getBoundingClientRect();
+        return drag.row ? e.clientY >= r.top && e.clientY < r.bottom : e.clientX >= r.left && e.clientX < r.right;
+      }) ?? null;
+      if (target != drag.target) {
+        drag.target?.classList.remove("drop-target");
+        target?.classList.add("drop-target");
+        drag.target = target;
+      }
+    },
+
+    release(drop) {
+      let drag = this.drag;
+      this.drag = null;
+      if (!drag) {
+        return;
+      }
+      clearTimeout(drag.timer);
+      if (!drag.active) {
+        return;
+      }
+      this.justDropped = true;
+      setTimeout(() => { this.justDropped = false; });
+      drag.item.classList.remove("dragging");
+      drag.item.style.transform = "";
+      drag.target?.classList.remove("drop-target");
+      drag.item.closest(".custom-tab-stack")?.classList.remove("holding");
+      this.root.classList.remove("moving");
+      if (drop && drag.target) {
+        this.swap(drag.item, drag.target, drag.row);
+      }
+    },
+
+    swap(a, b, rows) {
+      let order;
+      if (rows) {
+        let [tabA] = this.tabsOf.get(a);
+        let [tabB] = this.tabsOf.get(b);
+        order = gBrowser.visibleTabs.map(t => t == tabA ? tabB : t == tabB ? tabA : t);
+      } else {
+        let items = [...this.root.children];
+        let i = items.indexOf(a), j = items.indexOf(b);
+        [items[i], items[j]] = [items[j], items[i]];
+        order = items.flatMap(item => this.tabsOf.get(item));
+        // Tabs that opened since the bar was drawn keep to the end.
+        order.push(...gBrowser.visibleTabs.filter(t => !order.includes(t)));
+      }
+      this.reorder(order);
+      this.render(true);
+    },
+
+    // Puts the visible tabs in this order. Pinned tabs always stay in front
+    // of the others, so each kind is ordered among its own.
+    reorder(order) {
+      order = order.filter(t => t.isConnected && !t.closing && !t.hidden);
+      for (let part of [order.filter(t => t.pinned), order.filter(t => !t.pinned)]) {
+        let first = gBrowser.visibleTabs.find(t => part.includes(t));
+        if (!first) {
+          continue;
+        }
+        if (part[0] != first) {
+          gBrowser.moveTabBefore(part[0], first);
+        }
+        for (let i = 1; i < part.length; i++) {
+          gBrowser.moveTabAfter(part[i], part[i - 1]);
+        }
+      }
     },
 
     shown() {
@@ -1257,6 +1397,9 @@
     },
 
     preview(tab) {
+      if (this.drag?.active) {
+        return; // a carried row passing over the others
+      }
       this.home ??= gBrowser.selectedTab;
       gBrowser.selectedTab = tab;
     },
@@ -1289,20 +1432,21 @@
       return img;
     },
 
-    render() {
+    // `force`: also during a preview or a drag (after a swap).
+    render(force) {
       if (!this.shown()) {
         return;
       }
       // During a preview the bar keeps showing the tab you came from as
-      // current, and rebuilding would drop the hovered list.
-      if (this.home) {
+      // current, and rebuilding would drop the hovered list (or the carried dot).
+      if ((this.home || this.drag) && !force) {
         return;
       }
-      let current = gBrowser.selectedTab;
+      let current = this.home ?? gBrowser.selectedTab;
       let groups = this.groups();
       let shape = JSON.stringify(groups.map(g => g.map(({ tab, id }) =>
         [gBrowser.visibleTabs.indexOf(tab), tab == current, id.icon, id.title])));
-      if (shape == this.shape) {
+      if (shape == this.shape && !force) {
         return;
       }
       this.shape = shape;
@@ -1310,6 +1454,7 @@
         let dot = el("button", "custom-tab-dot");
         dot.append(this.icon(group[0].id));
         dot.classList.toggle("selected", group.some(({ tab }) => tab == current));
+        this.tabsOf.set(dot, group.map(({ tab }) => tab));
         if (group.length == 1) {
           dot.title = group[0].id.title;
           dot.addEventListener("click", () => { gBrowser.selectedTab = group[0].tab; });
@@ -1317,12 +1462,14 @@
         }
         let stack = el("div", "custom-tab-stack");
         let list = el("div", "custom-tab-stack-list");
+        this.tabsOf.set(stack, group.map(({ tab }) => tab));
         dot.classList.add("stacked");
         dot.addEventListener("click", () => {
           this.commit(group.map(e => e.tab).sort((a, b) => b.lastAccessed - a.lastAccessed)[0]);
         });
         for (let { tab, id } of group) {
           let row = el("button", tab == current ? "custom-tab-stack-row selected" : "custom-tab-stack-row");
+          this.tabsOf.set(row, [tab]);
           let title = el("span", "");
           title.textContent = id.title;
           row.append(this.icon(id), title);
