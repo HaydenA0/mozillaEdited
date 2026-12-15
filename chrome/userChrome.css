@@ -812,6 +812,165 @@ notification-message {
     height: 16px;
   }
 }
+/* --- Tab dots (Ctrl+.): a row of small round tab icons in the bottom-left
+   corner; tabs sharing an icon are one stacked dot whose tabs fan out
+   upwards on hover --- */
+.custom-tab-dots {
+  inset: auto auto 16px 16px;
+  margin: 0;
+  max-width: calc(100vw - 32px);
+  padding: 6px;
+  box-sizing: border-box;
+  /* Visible: the stacks' lists reach out above the bar. */
+  overflow: visible;
+  color: light-dark(#15141a, #fbfbfe);
+  border: none;
+  background: none;
+
+  &:popover-open {
+    display: flex;
+    gap: 6px;
+  }
+  /* The glass is a layer under the dots rather than the bar itself: glass
+     inside glass sees only the outer glass, so the lists would blur nothing. */
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border: var(--glass-edge);
+    border-radius: 18px;
+    background-color: light-dark(rgb(255 255 255 / 0.3), rgb(28 27 34 / 0.3));
+    background-image: var(--glass-sheen);
+    backdrop-filter: var(--glass-blur-light);
+    box-shadow: 0 6px 20px rgb(0 0 0 / 0.25);
+  }
+  img {
+    -moz-context-properties: fill;
+    fill: currentColor;
+  }
+}
+.custom-tab-dot {
+  flex: none;
+  appearance: none;
+  width: 24px;
+  height: 24px;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  color: inherit;
+  border: none;
+  border-radius: 50%;
+  background: light-dark(rgb(0 0 0 / 0.06), rgb(255 255 255 / 0.08));
+  cursor: pointer;
+  transition: transform 120ms ease;
+
+  > img {
+    width: 14px;
+    height: 14px;
+  }
+  &:hover,
+  .custom-tab-stack:hover > & {
+    transform: scale(1.2);
+    background: light-dark(rgb(255 255 255 / 0.5), rgb(255 255 255 / 0.18));
+  }
+  &.selected {
+    outline: 2px solid AccentColor;
+    outline-offset: -1px;
+  }
+  /* Two more discs peeking out behind it. */
+  &.stacked {
+    box-shadow:
+      2px -2px 0 0 light-dark(rgb(0 0 0 / 0.14), rgb(255 255 255 / 0.18)),
+      4px -4px 0 0 light-dark(rgb(0 0 0 / 0.08), rgb(255 255 255 / 0.1));
+  }
+}
+.custom-tab-stack {
+  position: relative;
+  display: flex;
+}
+/* Above its dot, nearest tab at the bottom. The bottom padding bridges the
+   gap so the pointer can move up into it without it closing. */
+.custom-tab-stack-list {
+  position: absolute;
+  bottom: 100%;
+  left: -6px;
+  z-index: 1;
+  /* Its own width: left alone it would squeeze to the 24px dot. */
+  width: max-content;
+  padding-bottom: 12px;
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 2px;
+  visibility: hidden;
+  opacity: 0;
+  transform: translateY(6px);
+  transition: opacity 150ms ease, transform 150ms cubic-bezier(0.2, 0, 0, 1), visibility 0s 150ms;
+
+  .custom-tab-stack:hover > & {
+    visibility: visible;
+    opacity: 1;
+    transform: none;
+    transition-delay: 0s;
+  }
+  /* Glass behind the rows, leaving the bridge clear. */
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 12px 0;
+    z-index: -1;
+    border: var(--glass-edge);
+    border-radius: var(--glass-radius);
+    background-color: light-dark(rgb(255 255 255 / 0.55), rgb(28 27 34 / 0.55));
+    background-image: var(--glass-sheen);
+    backdrop-filter: var(--glass-blur-light);
+    box-shadow: 0 6px 20px rgb(0 0 0 / 0.25);
+  }
+}
+.custom-tab-stack-row {
+  appearance: none;
+  margin: 4px;
+  margin-block: 0;
+  padding: 6px 10px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 300px;
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  text-align: start;
+  white-space: nowrap;
+  border: none;
+  border-radius: 8px;
+  background: none;
+  cursor: pointer;
+
+  &:first-child {
+    margin-bottom: 4px;
+  }
+  &:last-child {
+    margin-top: 4px;
+  }
+  > img {
+    flex: none;
+    width: 16px;
+    height: 16px;
+  }
+  > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  &:hover {
+    background: light-dark(rgb(255 255 255 / 0.5), rgb(255 255 255 / 0.15));
+  }
+  &.selected {
+    outline: 2px solid AccentColor;
+    outline-offset: -2px;
+  }
+}
+
 .custom-bg-chip-text {
   max-width: 0;
   overflow: hidden;

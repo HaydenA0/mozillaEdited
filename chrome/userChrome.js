@@ -1176,6 +1176,131 @@
   };
   bgChip.init();
 
+  // ---- Tab dots: Ctrl+. shows every tab as a dot, bottom left ----------------
+  // A glass bar in the bottom-left corner with one small round dot per tab
+  // holding its icon, in tab order; the current tab's dot is ringed. Tabs with
+  // the same icon (the same site, mostly) share one dot, drawn as a stack.
+  // Clicking a dot switches to its tab (a stack's most recently used one);
+  // hovering a stack fans its tabs out upwards, icon and title, nearest first,
+  // to pick one. The bar stays up, following tabs as they open, close and
+  // change, until Ctrl+. hides it again.
+  let tabDots = {
+    root: el("div", "custom-tab-dots"),
+    hiding: null,
+    shape: "", // what's drawn now, so changes that don't show skip a rebuild
+
+    init() {
+      this.root.popover = "manual";
+      document.body.appendChild(this.root);
+      let cmd = document.createXULElement("command");
+      cmd.id = "custom-cmd-tabDots";
+      cmd.addEventListener("command", () => this.toggle());
+      document.getElementById("mainCommandSet").appendChild(cmd);
+      let key = document.createXULElement("key");
+      key.id = "custom-key-tabDots";
+      key.setAttribute("key", ".");
+      key.setAttribute("modifiers", "accel");
+      key.setAttribute("command", cmd.id);
+      key.setAttribute("reserved", "true");
+      keyset.appendChild(key);
+      // The closing tab is still listed while TabClose runs, so render after it.
+      for (let type of ["TabOpen", "TabClose", "TabSelect", "TabMove"]) {
+        gBrowser.tabContainer.addEventListener(type, () => setTimeout(() => this.render()));
+      }
+      gBrowser.tabContainer.addEventListener("TabAttrModified", e => {
+        if (e.detail.changed.some(a => a == "label" || a == "image")) {
+          this.render();
+        }
+      });
+    },
+
+    shown() {
+      return this.root.matches(":popover-open") && !this.hiding;
+    },
+
+    toggle() {
+      if (this.shown()) {
+        let done = () => { this.hiding = null; };
+        this.hiding = popOut(this.root, "translateY(10px) scale(0.9)");
+        this.hiding.finished.then(done, done);
+        return;
+      }
+      this.hiding?.cancel();
+      this.hiding = null;
+      this.shape = "";
+      this.render();
+      popIn(this.root, "translateY(10px) scale(0.9)");
+    },
+
+    // Tabs grouped by icon, in tab order. Tabs without an icon of their own
+    // (Firefox's globe) stay apart: the globe says nothing about the site.
+    groups() {
+      let groups = new Map();
+      for (let tab of gBrowser.visibleTabs) {
+        let id = tabIdentity(tab);
+        let key = id.icon == DEFAULT_ICON ? tab : id.icon;
+        if (!groups.has(key)) {
+          groups.set(key, []);
+        }
+        groups.get(key).push({ tab, id });
+      }
+      return [...groups.values()];
+    },
+
+    icon(id) {
+      let img = iconImg(id.icon);
+      if (id.iconLookup) {
+        historyIdentity(id).then(found => {
+          if (found.icon && img.isConnected) {
+            img.src = found.icon;
+          }
+        });
+      }
+      return img;
+    },
+
+    render() {
+      if (!this.shown()) {
+        return;
+      }
+      let current = gBrowser.selectedTab;
+      let groups = this.groups();
+      let shape = JSON.stringify(groups.map(g => g.map(({ tab, id }) =>
+        [gBrowser.visibleTabs.indexOf(tab), tab == current, id.icon, id.title])));
+      if (shape == this.shape) {
+        return;
+      }
+      this.shape = shape;
+      this.root.replaceChildren(...groups.map(group => {
+        let dot = el("button", "custom-tab-dot");
+        dot.append(this.icon(group[0].id));
+        dot.classList.toggle("selected", group.some(({ tab }) => tab == current));
+        if (group.length == 1) {
+          dot.title = group[0].id.title;
+          dot.addEventListener("click", () => { gBrowser.selectedTab = group[0].tab; });
+          return dot;
+        }
+        let stack = el("div", "custom-tab-stack");
+        let list = el("div", "custom-tab-stack-list");
+        dot.classList.add("stacked");
+        dot.addEventListener("click", () => {
+          gBrowser.selectedTab = group.map(e => e.tab).sort((a, b) => b.lastAccessed - a.lastAccessed)[0];
+        });
+        for (let { tab, id } of group) {
+          let row = el("button", tab == current ? "custom-tab-stack-row selected" : "custom-tab-stack-row");
+          let title = el("span", "");
+          title.textContent = id.title;
+          row.append(this.icon(id), title);
+          row.addEventListener("click", () => { gBrowser.selectedTab = tab; });
+          list.append(row);
+        }
+        stack.append(list, dot);
+        return stack;
+      }));
+    },
+  };
+  tabDots.init();
+
   // ---- Local Markdown files: rendered too ----------------------------------
   // The extension renders .md links (chrome/extension/markdown.js), but
   // extensions can't reach local file:// pages. For those, the same renderer
