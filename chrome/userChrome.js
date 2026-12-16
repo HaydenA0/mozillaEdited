@@ -15,6 +15,29 @@
   key.setAttribute("reserved", "true");
   keyset.appendChild(key);
 
+  // Ctrl+Left / Ctrl+Right : previous / next tab (wrapping around).
+  // Ctrl+Shift+Left / Ctrl+Shift+Right : move the current tab left / right.
+  // Not reserved: in text fields (pages and the URL bar) they still move the
+  // cursor by words and select, since the field takes the key first.
+  const tabKeys = [
+    ["custom-key-prevTab", "VK_LEFT", "accel", () => gBrowser.tabContainer.advanceSelectedTab(-1, true)],
+    ["custom-key-nextTab", "VK_RIGHT", "accel", () => gBrowser.tabContainer.advanceSelectedTab(1, true)],
+    ["custom-key-moveTabLeft", "VK_LEFT", "accel,shift", () => gBrowser.moveTabBackward()],
+    ["custom-key-moveTabRight", "VK_RIGHT", "accel,shift", () => gBrowser.moveTabForward()],
+  ];
+  for (let [id, keycode, modifiers, run] of tabKeys) {
+    let cmd = document.createXULElement("command");
+    cmd.id = id.replace("-key-", "-cmd-");
+    cmd.addEventListener("command", run);
+    document.getElementById("mainCommandSet").appendChild(cmd);
+    let key = document.createXULElement("key");
+    key.id = id;
+    key.setAttribute("keycode", keycode);
+    key.setAttribute("modifiers", modifiers);
+    key.setAttribute("command", cmd.id);
+    keyset.appendChild(key);
+  }
+
   // Ctrl+T : open an empty URL bar instead of a tab. Whatever is opened from
   // it goes to a new tab; leaving it (Escape, clicking away) opens nothing.
   let newTabPending = false;
