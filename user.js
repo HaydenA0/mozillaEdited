@@ -77,3 +77,8 @@ user_pref("browser.tabs.loadInBackground", true);
 // Intel (when Firefox is started without launcher/firefox, which puts all of
 // it on the NVIDIA card). ---
 user_pref("dom.webgpu.enabled", true);
+
+// --- Hardware video decoding: forced on (Firefox's driver check turns it off
+// on the NVIDIA card). launcher/firefox picks the NVIDIA decoder when plugged
+// in; on battery it's the Intel one. ---
+user_pref("media.hardware-video-decoding.force-enabled", true);

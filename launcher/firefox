@@ -5,12 +5,10 @@
 # NVIDIA card would stay awake the whole time Firefox is open. Decided when
 # Firefox starts: plugging in or out later takes a Firefox restart.
 #
-# On the NVIDIA card, video is decoded by the CPU: NVIDIA's decoder would
-# need Firefox's video-decoding sandbox turned off, and decoding on the Intel
-# GPU doesn't work while Firefox draws on the NVIDIA one. For NVIDIA hardware
-# decoding instead (sandbox off), add to the plugged-in branch:
-#   export LIBVA_DRIVER_NAME=nvidia NVD_BACKEND=direct MOZ_DISABLE_RDD_SANDBOX=1
-# and in user.js: media.hardware-video-decoding.force-enabled = true.
+# On the NVIDIA card, video is decoded by NVIDIA's decoder (libva-nvidia-driver),
+# not the CPU, which kept the laptop hot. That needs Firefox's video-decoding
+# sandbox turned off (decoding on the Intel GPU doesn't work while Firefox
+# draws on the NVIDIA one); user.js force-enables hardware decoding to match.
 
 POWER_SUPPLIES=${POWER_SUPPLIES:-/sys/class/power_supply}
 
@@ -29,5 +27,6 @@ plugged_in() {
 
 if plugged_in; then
   export __NV_PRIME_RENDER_OFFLOAD=1 __VK_LAYER_NV_optimus=NVIDIA_only __GLX_VENDOR_LIBRARY_NAME=nvidia
+  export LIBVA_DRIVER_NAME=nvidia NVD_BACKEND=direct MOZ_DISABLE_RDD_SANDBOX=1
 fi
 exec /usr/lib/firefox/firefox "$@"
