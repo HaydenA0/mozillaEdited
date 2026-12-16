@@ -22,8 +22,9 @@
   const tabKeys = [
     ["custom-key-prevTab", "VK_LEFT", "accel", () => gBrowser.tabContainer.advanceSelectedTab(-1, true)],
     ["custom-key-nextTab", "VK_RIGHT", "accel", () => gBrowser.tabContainer.advanceSelectedTab(1, true)],
-    ["custom-key-moveTabLeft", "VK_LEFT", "accel,shift", () => gBrowser.moveTabBackward()],
-    ["custom-key-moveTabRight", "VK_RIGHT", "accel,shift", () => gBrowser.moveTabForward()],
+    // Within its stack of the tab dots (below), then the whole stack along.
+    ["custom-key-moveTabLeft", "VK_LEFT", "accel,shift", () => tabDots.moveCurrent(-1)],
+    ["custom-key-moveTabRight", "VK_RIGHT", "accel,shift", () => tabDots.moveCurrent(1)],
   ];
   for (let [id, keycode, modifiers, run] of tabKeys) {
     let cmd = document.createXULElement("command");
@@ -1412,6 +1413,27 @@
       if (order.some((tab, i) => tab != gBrowser.visibleTabs[i])) {
         this.reorder(order);
       }
+    },
+
+    // Ctrl+Shift+Left/Right: the current tab one place along its stack; from
+    // the end of its stack (or as a lone dot), its whole stack past the next dot.
+    moveCurrent(dir) {
+      let groups = this.groups().map(g => g.map(({ tab }) => tab));
+      let tab = gBrowser.selectedTab;
+      let g = groups.findIndex(group => group.includes(tab));
+      let group = groups[g];
+      let i = group?.indexOf(tab);
+      if (!group) {
+        return;
+      }
+      if (group[i + dir]) {
+        [group[i], group[i + dir]] = [group[i + dir], group[i]];
+      } else if (groups[g + dir]) {
+        [groups[g], groups[g + dir]] = [groups[g + dir], groups[g]];
+      } else {
+        return;
+      }
+      this.reorder(groups.flat());
     },
 
     shown() {
