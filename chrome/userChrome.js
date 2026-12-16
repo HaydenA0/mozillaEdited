@@ -1033,10 +1033,10 @@
 
   // ---- Tab dots: every tab as a dot, bottom left -----------------------------
   // A glass bar in the bottom-left corner with one round dot per tab holding
-  // its icon, in tab order. The current tab's dot is ringed and widened to
-  // show its title, and under it the site with a lock (or a warning if it's
-  // not secure), pushing the dots after it along; hovering another dot
-  // widens it the same way. Tabs with the same icon (the same site, mostly)
+  // its icon, in tab order. The current tab's dot is ringed. On a tab
+  // switch it unfolds for a moment to show the title, and under it the site
+  // with a lock (or a warning if it's not secure), pushing the dots after it
+  // along, then folds back; hovering a dot unfolds it the same way. Tabs with the same icon (the same site, mostly)
   // share one dot, drawn as a stack.
   // Hidden until wanted: it shows on every tab switch for a moment, while
   // the mouse is at the bottom-left edge of the window or on the bar, and
@@ -1059,7 +1059,9 @@
   // tabs already showing that icon.
   const DOT_HOLD_MS = 250; // press this long to pick a dot up
   const DOT_SLOP_PX = 6; // moving further before that is not a hold
-  const DOTS_SWITCH_MS = 1800; // how long a tab switch shows the bar
+  const DOTS_SWITCH_MS = 2200; // how long a tab switch shows the bar
+  const DOTS_TITLE_MS = 1400; // how long the new tab's title stays unfolded
+  const DOTS_UNFOLD_DELAY_MS = 220; // a bar that just appeared settles first
   const DOTS_LEAVE_MS = 500; // the mouse may be off the bar this long
   const DOTS_ALT_MS = 150; // Alt held this long (with no other key) shows the numbers
   let tabDots = {
@@ -1073,6 +1075,8 @@
     pinned: false, // Ctrl+.: stays up
     hideTimer: null,
     textOf: new WeakMap(), // stack's dot -> the tab its text is about
+    announced: null, // the tab just switched to, while its title is unfolded
+    announceTimers: [],
     shape: "", // what's drawn now, so changes that don't show skip a rebuild
     home: null, // while previewing a tab: the one to come back to
     tabsOf: new WeakMap(), // dot, stack or row -> its tabs
@@ -1137,7 +1141,9 @@
         // Not for its own previews, nor switches under the open switcher
         // (e.g. its Ctrl+W closed the current tab).
         if (!this.home && switcher.state != "open") {
+          let fresh = !this.shown();
           this.reveal(DOTS_SWITCH_MS);
+          this.announce(gBrowser.selectedTab, fresh);
         }
       });
       // The closing tab is still listed while TabClose runs, so render after it.
@@ -1368,6 +1374,23 @@
       }
     },
 
+    // Unfold the switched-to tab's title (folding the last one), then fold it.
+    announce(tab, fresh) {
+      this.announceTimers.forEach(clearTimeout);
+      this.announced = null;
+      this.select(this.home ?? gBrowser.selectedTab);
+      let later = (ms, fn) => this.announceTimers.push(setTimeout(fn, ms));
+      let unfoldAt = fresh ? DOTS_UNFOLD_DELAY_MS : 60;
+      later(unfoldAt, () => {
+        this.announced = tab;
+        this.select(this.home ?? gBrowser.selectedTab);
+      });
+      later(unfoldAt + DOTS_TITLE_MS, () => {
+        this.announced = null;
+        this.select(this.home ?? gBrowser.selectedTab);
+      });
+    },
+
     hideSoon() {
       clearTimeout(this.hideTimer);
       this.hideTimer = setTimeout(() => this.hide(), DOTS_LEAVE_MS);
@@ -1550,8 +1573,12 @@
       }));
     },
 
-    // Ring and widen the current tab's dot (and mark its row in a stack).
+    // Ring the current tab's dot, unfolded while it's announced (and mark its
+    // row in a stack).
     select(current) {
+      if (!this.shown()) {
+        return;
+      }
       for (let item of this.root.children) {
         let dot = item.classList.contains("custom-tab-stack") ? item.querySelector(":scope > .custom-tab-dot") : item;
         let has = this.tabsOf.get(item).includes(current);
@@ -1560,6 +1587,7 @@
           dot.querySelector(".custom-tab-dot-text").replaceWith(this.dotText(current, tabIdentity(current)));
         }
         dot.classList.toggle("selected", has);
+        dot.classList.toggle("announce", has && current == this.announced);
         if (has) {
           this.tint(dot.querySelector("img"));
         }
