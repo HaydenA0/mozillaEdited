@@ -1041,6 +1041,9 @@
   // Hidden until wanted: it shows on every tab switch for a moment, while
   // the mouse is at the bottom-left edge of the window or on the bar, and
   // for good with Ctrl+. (again to go back to hiding).
+  // Holding Alt shows it too, with a number on each of the first nine dots:
+  // Alt+1 to Alt+9 go to that dot (a stack's most recently used tab), in
+  // place of Firefox's Alt+number, which counted tabs the bar doesn't show.
   // Clicking a dot switches to its tab (a stack's most recently used one);
   // hovering a stack fans its tabs out upwards, icon and title, nearest first,
   // to pick one. Hovering a row shows that tab already, as a preview: click
@@ -1057,8 +1060,11 @@
   const DOT_SLOP_PX = 6; // moving further before that is not a hold
   const DOTS_SWITCH_MS = 1800; // how long a tab switch shows the bar
   const DOTS_LEAVE_MS = 500; // the mouse may be off the bar this long
+  const DOTS_ALT_MS = 150; // Alt held this long (with no other key) shows the numbers
   let tabDots = {
     root: el("div", "custom-tab-dots"),
+    alt: false, // Alt is held: numbers showing
+    altTimer: null,
     zone: el("div", "custom-tab-dots-zone"), // the edge that brings it up
     hiding: null,
     pinned: false, // Ctrl+.: stays up
@@ -1093,6 +1099,37 @@
       this.zone.addEventListener("mouseleave", () => this.hideSoon());
       this.root.addEventListener("mouseenter", () => clearTimeout(this.hideTimer));
       this.root.addEventListener("mouseleave", () => this.hideSoon());
+      // Holding Alt alone; Alt+Left and the like are no hold.
+      window.addEventListener("keydown", e => {
+        if (e.key != "Alt") {
+          clearTimeout(this.altTimer);
+        } else if (!e.repeat && !this.alt) {
+          clearTimeout(this.altTimer);
+          this.altTimer = setTimeout(() => this.showNumbers(true), DOTS_ALT_MS);
+        }
+      }, true);
+      window.addEventListener("keyup", e => {
+        if (e.key == "Alt") {
+          clearTimeout(this.altTimer);
+          this.showNumbers(false);
+        }
+      }, true);
+      // Alt released in another window never comes back as a keyup.
+      window.addEventListener("blur", () => setTimeout(() => {
+        if (!document.hasFocus()) {
+          clearTimeout(this.altTimer);
+          this.showNumbers(false);
+        }
+      }));
+      // Firefox's Alt+1..9 keys run from a listener on the keyset; catching
+      // the command on its way down stops it there.
+      keyset.addEventListener("command", e => {
+        let m = /^key_select(?:Tab(\d)|LastTab)$/.exec(e.target.id);
+        if (m) {
+          e.stopPropagation();
+          this.goTo(m[1] ? m[1] - 1 : 8);
+        }
+      }, true);
       gBrowser.tabContainer.addEventListener("TabSelect", () => {
         // Not for its own previews, nor switches under the open switcher
         // (e.g. its Ctrl+W closed the current tab).
@@ -1308,6 +1345,26 @@
       }
     },
 
+    showNumbers(on) {
+      if (on) {
+        this.alt = true;
+        this.root.classList.add("alt");
+        this.reveal();
+      } else if (this.alt) {
+        this.alt = false;
+        this.root.classList.remove("alt");
+        this.hideSoon();
+      }
+    },
+
+    // Alt+number: the dot at `index`, as if clicked.
+    goTo(index) {
+      let tabs = this.groups()[index]?.map(({ tab }) => tab);
+      if (tabs) {
+        this.commit(tabs.sort((a, b) => b.lastAccessed - a.lastAccessed)[0]);
+      }
+    },
+
     hideSoon() {
       clearTimeout(this.hideTimer);
       this.hideTimer = setTimeout(() => this.hide(), DOTS_LEAVE_MS);
@@ -1315,7 +1372,7 @@
 
     // Unless it's pinned or in use; leaving it later tries again.
     hide() {
-      if (!this.shown() || this.pinned || this.drag || this.home ||
+      if (!this.shown() || this.pinned || this.alt || this.drag || this.home ||
           this.root.matches(":hover") || this.zone.matches(":hover")) {
         return;
       }
@@ -1450,9 +1507,14 @@
     },
 
     build(groups) {
-      this.root.replaceChildren(...groups.map(group => {
+      this.root.replaceChildren(...groups.map((group, i) => {
         let dot = el("button", "custom-tab-dot");
         dot.append(this.icon(group[0].id));
+        if (i < 9) {
+          let number = el("span", "custom-tab-dot-number");
+          number.textContent = i + 1;
+          dot.append(number);
+        }
         this.tabsOf.set(dot, group.map(({ tab }) => tab));
         if (group.length == 1) {
           dot.append(this.dotText(group[0].tab, group[0].id));

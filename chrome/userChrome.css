@@ -774,6 +774,7 @@ notification-message {
   }
 }
 .custom-tab-dot {
+  position: relative;
   flex: none;
   appearance: none;
   height: 32px;
@@ -810,6 +811,32 @@ notification-message {
     box-shadow:
       2px -2px 0 0 light-dark(rgb(0 0 0 / 0.14), rgb(255 255 255 / 0.18)),
       4px -4px 0 0 light-dark(rgb(0 0 0 / 0.08), rgb(255 255 255 / 0.1));
+  }
+}
+/* Alt+number badge at the icon's bottom-right corner, while Alt is held. */
+.custom-tab-dot-number {
+  position: absolute;
+  left: 17px;
+  top: 16px;
+  min-width: 14px;
+  height: 14px;
+  padding: 0 3px;
+  box-sizing: border-box;
+  border-radius: 7px;
+  font-size: 9px;
+  font-weight: 600;
+  line-height: 14px;
+  text-align: center;
+  color: light-dark(#fbfbfe, #15141a);
+  background: light-dark(#15141a, #fbfbfe);
+  pointer-events: none;
+  opacity: 0;
+  scale: 0.5;
+  transition: opacity 120ms ease, scale 120ms ease;
+
+  .custom-tab-dots.alt & {
+    opacity: 1;
+    scale: 1;
   }
 }
 /* Folded to nothing; the current dot, and a hovered lone one, unfold it,
