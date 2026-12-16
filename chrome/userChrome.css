@@ -812,9 +812,10 @@ notification-message {
     height: 16px;
   }
 }
-/* --- Tab dots (Ctrl+.): a row of small round tab icons in the bottom-left
-   corner; tabs sharing an icon are one stacked dot whose tabs fan out
-   upwards on hover --- */
+/* --- Tab dots (Ctrl+.): a row of round tab icons in the bottom-left
+   corner. The current (and the hovered) dot widens into a pill with the title and
+   site; tabs sharing an icon are one stacked dot whose tabs fan out upwards
+   on hover --- */
 .custom-tab-dots {
   inset: auto auto 16px 16px;
   margin: 0;
@@ -853,26 +854,29 @@ notification-message {
 .custom-tab-dot {
   flex: none;
   appearance: none;
-  width: 24px;
-  height: 24px;
+  height: 32px;
+  min-width: 32px;
   margin: 0;
-  padding: 0;
-  display: grid;
-  place-items: center;
+  padding: 0 7px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
   color: inherit;
+  font: inherit;
+  text-align: start;
   border: none;
-  border-radius: 50%;
+  border-radius: 16px;
   background: light-dark(rgb(0 0 0 / 0.06), rgb(255 255 255 / 0.08));
   cursor: pointer;
-  transition: transform 120ms ease;
+  transition: background-color 120ms ease;
 
   > img {
-    width: 14px;
-    height: 14px;
+    flex: none;
+    width: 18px;
+    height: 18px;
   }
   &:hover,
   .custom-tab-stack:hover > & {
-    transform: scale(1.2);
     background: light-dark(rgb(255 255 255 / 0.5), rgb(255 255 255 / 0.18));
   }
   &.selected {
@@ -884,6 +888,58 @@ notification-message {
     box-shadow:
       2px -2px 0 0 light-dark(rgb(0 0 0 / 0.14), rgb(255 255 255 / 0.18)),
       4px -4px 0 0 light-dark(rgb(0 0 0 / 0.08), rgb(255 255 255 / 0.1));
+  }
+}
+/* Folded to nothing; the current dot, and a hovered lone one, unfold it,
+   pushing the dots after it along. */
+.custom-tab-dot-text {
+  min-width: 0;
+  max-width: 0;
+  overflow: hidden;
+  opacity: 0;
+  transition: max-width 300ms cubic-bezier(0.2, 0, 0, 1), margin 300ms cubic-bezier(0.2, 0, 0, 1), opacity 200ms ease;
+
+  .custom-tab-dot.selected > &,
+  .custom-tab-dot:not(.stacked):hover > & {
+    max-width: 220px;
+    margin-inline: 8px 5px;
+    opacity: 1;
+  }
+}
+.custom-tab-dot-title,
+.custom-tab-dot-site {
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.custom-tab-dot-title {
+  font-size: 12px;
+  line-height: 14px;
+}
+.custom-tab-dot-site {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10px;
+  line-height: 12px;
+  opacity: 0.7;
+
+  &:empty {
+    display: none;
+  }
+  > img {
+    flex: none;
+    width: 10px;
+    height: 10px;
+  }
+  > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  &.insecure {
+    color: light-dark(#c50042, #ff848b);
+    opacity: 1;
   }
 }
 .custom-tab-stack {
@@ -900,7 +956,7 @@ notification-message {
 }
 .custom-tab-dot.dragging,
 .custom-tab-stack.dragging > .custom-tab-dot {
-  scale: 1.25;
+  scale: 1.1;
   box-shadow: 0 4px 12px rgb(0 0 0 / 0.35);
 }
 .custom-tab-stack-row.dragging {
@@ -912,11 +968,7 @@ notification-message {
   outline-offset: 1px;
 }
 .custom-tab-stack.drop-target {
-  border-radius: 50%;
-}
-/* Lifted as it is: no extra hover growth on top. */
-.custom-tab-stack.dragging > .custom-tab-dot {
-  transform: none;
+  border-radius: 16px;
 }
 /* Specific enough to beat the hover rule below. */
 .custom-tab-dots.moving .custom-tab-stack > .custom-tab-stack-list {
@@ -929,7 +981,7 @@ notification-message {
   bottom: 100%;
   left: -6px;
   z-index: 1;
-  /* Its own width: left alone it would squeeze to the 24px dot. */
+  /* Its own width: left alone it would squeeze to the dot's. */
   width: max-content;
   padding-bottom: 12px;
   display: flex;

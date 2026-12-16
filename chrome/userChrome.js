@@ -1206,9 +1206,12 @@
   bgChip.init();
 
   // ---- Tab dots: Ctrl+. shows every tab as a dot, bottom left ----------------
-  // A glass bar in the bottom-left corner with one small round dot per tab
-  // holding its icon, in tab order; the current tab's dot is ringed. Tabs with
-  // the same icon (the same site, mostly) share one dot, drawn as a stack.
+  // A glass bar in the bottom-left corner with one round dot per tab holding
+  // its icon, in tab order. The current tab's dot is ringed and widened to
+  // show its title, and under it the site with a lock (or a warning if it's
+  // not secure), pushing the dots after it along; hovering another dot
+  // widens it the same way. Tabs with the same icon (the same site, mostly)
+  // share one dot, drawn as a stack.
   // Clicking a dot switches to its tab (a stack's most recently used one);
   // hovering a stack fans its tabs out upwards, icon and title, nearest first,
   // to pick one. Hovering a row shows that tab already, as a preview: click
@@ -1226,6 +1229,7 @@
   let tabDots = {
     root: el("div", "custom-tab-dots"),
     hiding: null,
+    textOf: new WeakMap(), // stack's dot -> the tab its text is about
     shape: "", // what's drawn now, so changes that don't show skip a rebuild
     home: null, // while previewing a tab: the one to come back to
     tabsOf: new WeakMap(), // dot, stack or row -> its tabs
@@ -1521,6 +1525,33 @@
       return img;
     },
 
+    // Title and site line, shown while the dot is widened.
+    dotText(tab, id) {
+      let text = el("div", "custom-tab-dot-text");
+      let title = el("div", "custom-tab-dot-title");
+      let line = el("div", "custom-tab-dot-site");
+      title.textContent = id.title;
+      if (id.lookup) {
+        historyIdentity(id).then(found => {
+          if (found.title && tabIdentity(tab).lookup) {
+            title.textContent = found.title;
+          }
+        });
+      }
+      let site = siteInfo(tab);
+      if (site) {
+        line.classList.toggle("insecure", site.insecure);
+        if (site.secure || site.insecure) {
+          line.append(iconImg(site.secure ? ICON_SECURE : ICON_INSECURE));
+        }
+        let host = el("span", "");
+        host.textContent = site.insecure ? `Not secure · ${site.host}` : site.host;
+        line.append(host);
+      }
+      text.append(title, line);
+      return text;
+    },
+
     // `force`: also during a preview or a drag (after a swap).
     render(force) {
       if (!this.shown()) {
@@ -1531,24 +1562,30 @@
       if ((this.home || this.drag) && !force) {
         return;
       }
-      let current = this.home ?? gBrowser.selectedTab;
       let groups = this.groups();
-      let shape = JSON.stringify(groups.map(g => g.map(({ tab, id }) =>
-        [gBrowser.visibleTabs.indexOf(tab), tab == current, id.icon, id.title])));
-      if (shape == this.shape && !force) {
-        return;
+      let shape = JSON.stringify(groups.map(g => g.map(({ tab, id }) => {
+        let site = siteInfo(tab);
+        return [gBrowser.visibleTabs.indexOf(tab), id.icon, id.title, site && [site.host, site.secure, site.insecure]];
+      })));
+      if (shape != this.shape || force) {
+        this.shape = shape;
+        this.build(groups);
       }
-      this.shape = shape;
+      this.select(this.home ?? gBrowser.selectedTab);
+    },
+
+    build(groups) {
       this.root.replaceChildren(...groups.map(group => {
         let dot = el("button", "custom-tab-dot");
         dot.append(this.icon(group[0].id));
-        dot.classList.toggle("selected", group.some(({ tab }) => tab == current));
         this.tabsOf.set(dot, group.map(({ tab }) => tab));
         if (group.length == 1) {
-          dot.title = group[0].id.title;
+          dot.append(this.dotText(group[0].tab, group[0].id));
           dot.addEventListener("click", () => { gBrowser.selectedTab = group[0].tab; });
           return dot;
         }
+        // A stack's dot shows the current tab's text when it's among them.
+        dot.append(el("div", "custom-tab-dot-text"));
         let stack = el("div", "custom-tab-stack");
         let list = el("div", "custom-tab-stack-list");
         this.tabsOf.set(stack, group.map(({ tab }) => tab));
@@ -1557,7 +1594,7 @@
           this.commit(group.map(e => e.tab).sort((a, b) => b.lastAccessed - a.lastAccessed)[0]);
         });
         for (let { tab, id } of group) {
-          let row = el("button", tab == current ? "custom-tab-stack-row selected" : "custom-tab-stack-row");
+          let row = el("button", "custom-tab-stack-row");
           this.tabsOf.set(row, [tab]);
           let title = el("span", "");
           title.textContent = id.title;
@@ -1570,6 +1607,22 @@
         stack.append(list, dot);
         return stack;
       }));
+    },
+
+    // Ring and widen the current tab's dot (and mark its row in a stack).
+    select(current) {
+      for (let item of this.root.children) {
+        let dot = item.classList.contains("custom-tab-stack") ? item.querySelector(":scope > .custom-tab-dot") : item;
+        let has = this.tabsOf.get(item).includes(current);
+        if (has && dot != item && this.textOf.get(dot) != current) {
+          this.textOf.set(dot, current);
+          dot.querySelector(".custom-tab-dot-text").replaceWith(this.dotText(current, tabIdentity(current)));
+        }
+        dot.classList.toggle("selected", has);
+        for (let row of item.querySelectorAll(".custom-tab-stack-row")) {
+          row.classList.toggle("selected", this.tabsOf.get(row)[0] == current);
+        }
+      }
     },
   };
   tabDots.init();
