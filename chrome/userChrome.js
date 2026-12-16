@@ -1044,6 +1044,7 @@
   // Holding Alt shows it too, with a number on each of the first nine dots:
   // Alt+1 to Alt+9 go to that dot (a stack's most recently used tab), in
   // place of Firefox's Alt+number, which counted tabs the bar doesn't show.
+  // The bar's glass is tinted with the main colour of the current tab's icon.
   // Clicking a dot switches to its tab (a stack's most recently used one);
   // hovering a stack fans its tabs out upwards, icon and title, nearest first,
   // to pick one. Hovering a row shows that tab already, as a preview: click
@@ -1065,6 +1066,8 @@
     root: el("div", "custom-tab-dots"),
     alt: false, // Alt is held: numbers showing
     altTimer: null,
+    colors: new Map(), // icon -> its main colour (or null)
+    tintIcon: null,
     zone: el("div", "custom-tab-dots-zone"), // the edge that brings it up
     hiding: null,
     pinned: false, // Ctrl+.: stays up
@@ -1556,10 +1559,64 @@
           dot.querySelector(".custom-tab-dot-text").replaceWith(this.dotText(current, tabIdentity(current)));
         }
         dot.classList.toggle("selected", has);
+        if (has) {
+          this.tint(dot.querySelector("img"));
+        }
         for (let row of item.querySelectorAll(".custom-tab-stack-row")) {
           row.classList.toggle("selected", this.tabsOf.get(row)[0] == current);
         }
       }
+    },
+
+    // The glass takes the main colour of this icon (none for Firefox's own).
+    tint(img) {
+      let src = img.getAttribute("src");
+      if (src == this.tintIcon) {
+        return;
+      }
+      this.tintIcon = src;
+      this.iconColor(src).then(color => {
+        if (this.tintIcon == src) {
+          this.root.style.setProperty("--dots-tint", color ?? "var(--dots-glass)");
+        }
+      });
+    },
+
+    // Average of the icon's opaque pixels, weighted towards the colourful
+    // ones so a logo's colour wins over its white or black parts.
+    async iconColor(src) {
+      if (!this.colors.has(src)) {
+        let color = null;
+        if (!src.startsWith("chrome:")) {
+          try {
+            let img = new Image();
+            img.src = src;
+            await img.decode();
+            let canvas = document.createElementNS(HTML, "canvas");
+            canvas.width = canvas.height = 16;
+            let ctx = canvas.getContext("2d");
+            ctx.drawImage(img, 0, 0, 16, 16);
+            let px = ctx.getImageData(0, 0, 16, 16).data;
+            let sum = [0, 0, 0], total = 0;
+            for (let i = 0; i < px.length; i += 4) {
+              if (px[i + 3] < 128) {
+                continue;
+              }
+              let chroma = (Math.max(px[i], px[i + 1], px[i + 2]) - Math.min(px[i], px[i + 1], px[i + 2])) / 255;
+              let weight = chroma * chroma + 0.02;
+              for (let c = 0; c < 3; c++) {
+                sum[c] += px[i + c] * weight;
+              }
+              total += weight;
+            }
+            if (total) {
+              color = `rgb(${sum.map(v => Math.round(v / total)).join(" ")})`;
+            }
+          } catch (e) {}
+        }
+        this.colors.set(src, color);
+      }
+      return this.colors.get(src);
     },
   };
   tabDots.init();

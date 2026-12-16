@@ -755,7 +755,10 @@ notification-message {
     gap: 6px;
   }
   /* The glass is a layer under the dots rather than the bar itself: glass
-     inside glass sees only the outer glass, so the lists would blur nothing. */
+     inside glass sees only the outer glass, so the lists would blur nothing.
+     It's tinted with the current tab's icon colour (--dots-tint, set by
+     userChrome.js; the plain glass until then). */
+  --dots-glass: light-dark(rgb(255 255 255 / 0.3), rgb(28 27 34 / 0.3));
   &::before {
     content: "";
     position: absolute;
@@ -763,7 +766,8 @@ notification-message {
     z-index: -1;
     border: var(--glass-edge);
     border-radius: 18px;
-    background-color: light-dark(rgb(255 255 255 / 0.3), rgb(28 27 34 / 0.3));
+    background-color: color-mix(in srgb, var(--dots-tint, var(--dots-glass)) 30%, var(--dots-glass));
+    transition: background-color 400ms ease;
     background-image: var(--glass-sheen);
     backdrop-filter: var(--glass-blur-light);
     box-shadow: 0 6px 20px rgb(0 0 0 / 0.25);
