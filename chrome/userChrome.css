@@ -274,95 +274,6 @@
   font-size: 14px;
 }
 
-/* --- Tab-switch indicator: glass chip in the top-left corner. The icon
-   morphs from the old tab to the new one, the chip widens to reveal the
-   title, then narrows back and fades out. Built by userChrome.js, which sets
-   the width (in px, so it can transition). --- */
-.custom-tab-chip {
-  inset: 16px auto auto 16px;
-  width: 48px;
-  height: 48px;
-  margin: 0;
-  padding: 0;
-  box-sizing: border-box;
-  overflow: hidden;
-  pointer-events: none;
-  color: light-dark(#15141a, #fbfbfe);
-  border: var(--glass-edge);
-  border-radius: var(--glass-radius);
-  /* Lighter and blurrier than the shared glass. */
-  background-color: light-dark(rgb(255 255 255 / 0.3), rgb(28 27 34 / 0.3));
-  background-image: var(--glass-sheen);
-  backdrop-filter: var(--glass-blur-light);
-  box-shadow: 0 6px 20px rgb(0 0 0 / 0.25);
-  transform-origin: left center;
-  /* Fading in and out is animated by userChrome.js. */
-  transition: width 300ms cubic-bezier(0.2, 0, 0, 1);
-
-  &:popover-open {
-    display: flex;
-    align-items: center;
-  }
-}
-.custom-tab-chip-icon {
-  flex: none;
-  width: 46px;
-  height: 46px;
-  display: grid;
-
-  > img {
-    grid-area: 1 / 1;
-    place-self: center;
-    width: 24px;
-    height: 24px;
-  }
-}
-.custom-tab-chip-text {
-  flex: none;
-  padding-inline-end: 14px;
-  opacity: 0;
-  transition: opacity 200ms ease;
-
-  &.shown {
-    opacity: 1;
-    transition-delay: 100ms;
-  }
-}
-.custom-tab-chip-title,
-.custom-tab-chip-site {
-  max-width: 260px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.custom-tab-chip-title {
-  font-size: 13px;
-}
-.custom-tab-chip-site {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 11px;
-  opacity: 0.7;
-
-  &:empty {
-    display: none;
-  }
-  > img {
-    flex: none;
-    width: 11px;
-    height: 11px;
-  }
-  > span {
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  &.insecure {
-    color: light-dark(#c50042, #ff848b);
-    opacity: 1;
-  }
-}
-
 /* --- Loading indicator: glass circle in the top-right corner with a spinning
    accent arc, shown while the current tab loads. Shown/hidden (with a fade)
    by userChrome.js. --- */
@@ -405,14 +316,13 @@
 
 /* --- Firefox's own icons (the fallback globe) are drawn in the text colour
    so they show on dark glass; real site favicons are unaffected. --- */
-.custom-tab-switcher img,
-.custom-tab-chip img {
+.custom-tab-switcher img {
   -moz-context-properties: fill;
   fill: currentColor;
 }
 
 /* --- Shared look of the small glass popups below (site notice, downloads
-   chip, back/forward arrow): lighter, blurrier glass like the tab chip --- */
+   chip, back/forward arrow): lighter, blurrier glass like the tab dots --- */
 .custom-site-notice,
 .custom-download-chip,
 .custom-nav-arrow,
@@ -756,7 +666,7 @@ panel[type="arrow"] {
 
 /* --- Notification bars ("Pop-up blocked", "not your default browser", ...):
    floating glass cards at the top centre instead of bars pushing the page
-   down. 64px down to clear the tab chip, site notice and spinner. The icon
+   down. 64px down to clear the site notice and spinner. The icon
    keeps Firefox's colour for the kind of message. --- */
 .notificationbox-stack {
   inset-inline: 0;
@@ -812,10 +722,22 @@ notification-message {
     height: 16px;
   }
 }
-/* --- Tab dots (Ctrl+.): a row of round tab icons in the bottom-left
-   corner. The current (and the hovered) dot widens into a pill with the title and
+/* --- Tab dots: a row of round tab icons in the bottom-left corner, shown
+   by userChrome.js on tab switches, at the edge zone below and with Ctrl+.
+   The current (and the hovered) dot widens into a pill with the title and
    site; tabs sharing an icon are one stacked dot whose tabs fan out upwards
    on hover --- */
+/* Invisible strip along the bottom-left edge: the mouse there brings the
+   bar up. */
+.custom-tab-dots-zone {
+  inset: auto auto 0 0;
+  width: 240px;
+  height: 16px;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+}
 .custom-tab-dots {
   inset: auto auto 16px 16px;
   margin: 0;

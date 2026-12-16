@@ -572,186 +572,12 @@
     gBrowser.tabContainer.addEventListener(type, () => setTimeout(() => switcher.refresh()));
   }
 
-  // ---- Tab-switch indicator -----------------------------------------------
-  // On every tab switch, a glass chip in the top-left corner shows the new
-  // tab's icon, widens to reveal its title, then narrows back and fades out.
-  // Switching again while it's up morphs the icon into the new one and swaps
-  // the title. If the tab's real title or icon arrives (it was loading) while
-  // the chip is up, it swaps to them the same way. Under the title, a smaller
-  // line shows the site's domain with a lock, or a warning if it's not secure.
+  // Timing and size shared by the small glass popups below.
   const CHIP_SIZE = 48;
   const CHIP_FADE_MS = 400;
   const CHIP_FADE_EASE = "cubic-bezier(0.4, 0, 0.2, 1)"; // gentle at both ends
-  const CHIP_TITLE_MS = 1400; // how long the title stays readable
-  const CHIP_COLLAPSE_MS = 300; // matches the width transition in the CSS
+  const CHIP_COLLAPSE_MS = 300; // matches the width transitions in the CSS
   const CHIP_EASE = "cubic-bezier(0.2, 0, 0, 1)";
-  let chip = {
-    root: el("div", "custom-tab-chip"),
-    iconBox: el("div", "custom-tab-chip-icon"),
-    text: el("div", "custom-tab-chip-text"),
-    title: el("div", "custom-tab-chip-title"),
-    site: el("div", "custom-tab-chip-site"),
-    icon: null,
-    tab: null,
-    width: CHIP_SIZE, // width that fits the current title
-    timers: [],
-    fadeOut: null,
-
-    init() {
-      this.root.popover = "manual";
-      this.text.append(this.title, this.site);
-      this.root.append(this.iconBox, this.text);
-      document.body.appendChild(this.root);
-      gBrowser.tabContainer.addEventListener("TabSelect", e => {
-        // Not for the tab dots' hover previews (or switching back after one).
-        if (!tabDots.home) {
-          this.show(e.target);
-        }
-      });
-      gBrowser.tabContainer.addEventListener("TabAttrModified", e => {
-        if (e.target == this.tab && this.root.matches(":popover-open") && !this.fadeOut &&
-            e.detail.changed.some(a => a == "label" || a == "image")) {
-          this.refresh();
-        }
-      });
-    },
-
-    // The shown tab's title or icon changed while the chip is up.
-    refresh() {
-      let id = tabIdentity(this.tab);
-      let current = this.icon?.getAttribute("src");
-      if (id.icon == current || id.icon == DEFAULT_ICON) {
-        // Same icon, or the tab lost its icon (Firefox clears it while a
-        // page reloads): keep showing what we have.
-      } else if (current?.startsWith("page-icon:")) {
-        // History's copy -> the live icon: usually the same picture, no morph.
-        this.icon.src = id.icon;
-      } else {
-        this.morphTo(id.icon);
-      }
-      this.setText(id.lookup ? undefined : id.title, siteInfo(this.tab));
-    },
-
-    // Swap in history's title/icon when the tab doesn't have its own yet.
-    improveFromHistory(id, tab) {
-      historyIdentity(id).then(found => {
-        if (this.tab != tab || !this.root.matches(":popover-open") || this.fadeOut) {
-          return;
-        }
-        if (found.icon && this.icon?.getAttribute("src") == DEFAULT_ICON) {
-          this.morphTo(found.icon);
-        }
-        // The tab may have got its real title meanwhile; that wins.
-        let now = tabIdentity(tab);
-        if (found.title && now.lookup) {
-          this.setText(found.title, siteInfo(tab));
-        }
-      });
-    },
-
-    morphTo(src) {
-      let old = this.icon;
-      this.icon = iconImg(src);
-      this.iconBox.appendChild(this.icon);
-      let timing = { duration: 250, easing: CHIP_EASE, fill: "forwards" };
-      old?.animate([{ transform: "scale(1)", opacity: 1 }, { transform: "scale(0.4)", opacity: 0 }], timing)
-        .finished.then(() => old.remove(), () => {});
-      this.icon.animate([{ transform: "scale(1.6)", opacity: 0 }, { transform: "scale(1)", opacity: 1 }], timing);
-    },
-
-    // Set the title (undefined keeps it) and the domain line with its lock or
-    // warning; while showing, crossfade and resize to fit.
-    setText(title = this.title.textContent, site) {
-      let siteKey = site ? `${site.host}|${site.secure}|${site.insecure}` : "";
-      if (title == this.title.textContent && siteKey == this.site.dataset.key) {
-        return;
-      }
-      let shown = this.text.classList.contains("shown");
-      if (shown) {
-        this.text.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200 });
-      }
-      this.title.textContent = title;
-      this.site.dataset.key = siteKey;
-      this.site.replaceChildren();
-      this.site.classList.toggle("insecure", !!site?.insecure);
-      if (site) {
-        if (site.secure || site.insecure) {
-          this.site.appendChild(iconImg(site.secure ? ICON_SECURE : ICON_INSECURE));
-        }
-        let host = el("span", "");
-        host.textContent = site.insecure ? `Not secure · ${site.host}` : site.host;
-        this.site.appendChild(host);
-      }
-      this.width = CHIP_SIZE + this.text.offsetWidth;
-      if (shown) {
-        this.root.style.width = this.width + "px";
-      }
-    },
-
-    later(ms, fn) {
-      this.timers.push(setTimeout(fn, ms));
-    },
-
-    show(to) {
-      // Switching underneath the open switcher (e.g. its Ctrl+W closed the
-      // current tab) isn't a switch you made.
-      if (switcher.state == "open") {
-        return;
-      }
-      this.timers.forEach(clearTimeout);
-      this.timers = [];
-      // Caught mid fade-out: treat it as closed and fade in again.
-      if (this.fadeOut) {
-        this.fadeOut.cancel();
-        this.fadeOut = null;
-        this.root.hidePopover();
-      }
-      let wasOpen = this.root.matches(":popover-open");
-      let id = tabIdentity(to);
-      this.tab = to;
-      if (!wasOpen) {
-        // Fresh chip: it fades in, slightly growing, with the icon; no morph.
-        this.icon = iconImg(id.icon);
-        this.iconBox.replaceChildren(this.icon);
-        this.text.classList.remove("shown");
-        this.root.style.width = CHIP_SIZE + "px";
-        this.root.showPopover();
-        this.root.animate(
-          [{ opacity: 0, transform: "scale(0.85)" }, { opacity: 1, transform: "scale(1)" }],
-          { duration: CHIP_FADE_MS, easing: CHIP_FADE_EASE }
-        );
-      } else {
-        // Chip already up: morph the icon it shows into the new one.
-        this.morphTo(id.icon);
-      }
-
-      this.setText(id.title, siteInfo(to));
-      this.improveFromHistory(id, to);
-
-      // Widen only once the fade-in has settled.
-      let expandAt = wasOpen ? 0 : CHIP_FADE_MS;
-      this.later(expandAt, () => {
-        this.root.style.width = this.width + "px";
-        this.text.classList.add("shown");
-      });
-      this.later(expandAt + CHIP_TITLE_MS, () => {
-        this.text.classList.remove("shown");
-        this.root.style.width = CHIP_SIZE + "px";
-      });
-      this.later(expandAt + CHIP_TITLE_MS + CHIP_COLLAPSE_MS, () => {
-        this.fadeOut = this.root.animate(
-          [{ opacity: 1, transform: "scale(1)" }, { opacity: 0, transform: "scale(0.85)" }],
-          { duration: CHIP_FADE_MS, easing: CHIP_FADE_EASE, fill: "forwards" }
-        );
-        this.fadeOut.finished.then(() => {
-          this.fadeOut = null;
-          this.root.hidePopover();
-          this.root.getAnimations().forEach(a => a.cancel());
-        }, () => {});
-      });
-    },
-  };
-  chip.init();
 
   // ---- Loading indicator --------------------------------------------------
   // While the current tab loads, a glass circle with a spinning arc sits in
@@ -1205,30 +1031,38 @@
   };
   bgChip.init();
 
-  // ---- Tab dots: Ctrl+. shows every tab as a dot, bottom left ----------------
+  // ---- Tab dots: every tab as a dot, bottom left -----------------------------
   // A glass bar in the bottom-left corner with one round dot per tab holding
   // its icon, in tab order. The current tab's dot is ringed and widened to
   // show its title, and under it the site with a lock (or a warning if it's
   // not secure), pushing the dots after it along; hovering another dot
   // widens it the same way. Tabs with the same icon (the same site, mostly)
   // share one dot, drawn as a stack.
+  // Hidden until wanted: it shows on every tab switch for a moment, while
+  // the mouse is at the bottom-left edge of the window or on the bar, and
+  // for good with Ctrl+. (again to go back to hiding).
   // Clicking a dot switches to its tab (a stack's most recently used one);
   // hovering a stack fans its tabs out upwards, icon and title, nearest first,
   // to pick one. Hovering a row shows that tab already, as a preview: click
   // to stay on it; leave the stack and the tab you were on comes back.
   // Press and hold a dot (or a row in a stack) and drag it onto another to
   // swap the two; tabs are reordered to match (a dot's tabs move together,
-  // so a site's tabs end up side by side). The bar stays up, following tabs
-  // as they open, close and change, until Ctrl+. hides it again.
+  // so a site's tabs end up side by side). While up, the bar follows tabs
+  // as they open, close and change.
   // Firefox's own tab order is kept grouped the same way, shown or not, so
   // Ctrl+Tab and Ctrl+Left/Right go through the tabs in the order the bar
   // shows: a tab that opens on a site (or gets its icon) joins the end of the
   // tabs already showing that icon.
   const DOT_HOLD_MS = 250; // press this long to pick a dot up
   const DOT_SLOP_PX = 6; // moving further before that is not a hold
+  const DOTS_SWITCH_MS = 1800; // how long a tab switch shows the bar
+  const DOTS_LEAVE_MS = 500; // the mouse may be off the bar this long
   let tabDots = {
     root: el("div", "custom-tab-dots"),
+    zone: el("div", "custom-tab-dots-zone"), // the edge that brings it up
     hiding: null,
+    pinned: false, // Ctrl+.: stays up
+    hideTimer: null,
     textOf: new WeakMap(), // stack's dot -> the tab its text is about
     shape: "", // what's drawn now, so changes that don't show skip a rebuild
     home: null, // while previewing a tab: the one to come back to
@@ -1243,7 +1077,7 @@
       document.body.appendChild(this.root);
       let cmd = document.createXULElement("command");
       cmd.id = "custom-cmd-tabDots";
-      cmd.addEventListener("command", () => this.toggle());
+      cmd.addEventListener("command", () => this.togglePin());
       document.getElementById("mainCommandSet").appendChild(cmd);
       let key = document.createXULElement("key");
       key.id = "custom-key-tabDots";
@@ -1252,6 +1086,20 @@
       key.setAttribute("command", cmd.id);
       key.setAttribute("reserved", "true");
       keyset.appendChild(key);
+      this.zone.popover = "manual";
+      document.body.appendChild(this.zone);
+      this.zone.showPopover();
+      this.zone.addEventListener("mouseenter", () => this.reveal());
+      this.zone.addEventListener("mouseleave", () => this.hideSoon());
+      this.root.addEventListener("mouseenter", () => clearTimeout(this.hideTimer));
+      this.root.addEventListener("mouseleave", () => this.hideSoon());
+      gBrowser.tabContainer.addEventListener("TabSelect", () => {
+        // Not for its own previews, nor switches under the open switcher
+        // (e.g. its Ctrl+W closed the current tab).
+        if (!this.home && switcher.state != "open") {
+          this.reveal(DOTS_SWITCH_MS);
+        }
+      });
       // The closing tab is still listed while TabClose runs, so render after it.
       for (let type of ["TabOpen", "TabClose", "TabSelect", "TabMove"]) {
         gBrowser.tabContainer.addEventListener(type, () => setTimeout(() => this.render()));
@@ -1444,19 +1292,46 @@
       return this.root.matches(":popover-open") && !this.hiding;
     },
 
-    toggle() {
-      if (this.shown()) {
-        this.endPreview();
-        let done = () => { this.hiding = null; };
-        this.hiding = popOut(this.root, "translateY(10px) scale(0.9)");
-        this.hiding.finished.then(done, done);
+    // Up, and down again after `ms` (if the mouse isn't on it by then);
+    // without `ms`, until the mouse leaves.
+    reveal(ms) {
+      clearTimeout(this.hideTimer);
+      if (!this.shown()) {
+        this.hiding?.cancel();
+        this.hiding = null;
+        this.shape = "";
+        popIn(this.root, "translateY(10px) scale(0.9)");
+        this.render();
+      }
+      if (ms) {
+        this.hideTimer = setTimeout(() => this.hide(), ms);
+      }
+    },
+
+    hideSoon() {
+      clearTimeout(this.hideTimer);
+      this.hideTimer = setTimeout(() => this.hide(), DOTS_LEAVE_MS);
+    },
+
+    // Unless it's pinned or in use; leaving it later tries again.
+    hide() {
+      if (!this.shown() || this.pinned || this.drag || this.home ||
+          this.root.matches(":hover") || this.zone.matches(":hover")) {
         return;
       }
-      this.hiding?.cancel();
-      this.hiding = null;
-      this.shape = "";
-      this.render();
-      popIn(this.root, "translateY(10px) scale(0.9)");
+      let done = () => { this.hiding = null; };
+      this.hiding = popOut(this.root, "translateY(10px) scale(0.9)");
+      this.hiding.finished.then(done, done);
+    },
+
+    togglePin() {
+      this.pinned = !this.pinned;
+      if (this.pinned) {
+        this.reveal();
+      } else {
+        this.endPreview();
+        this.hide();
+      }
     },
 
     // Tabs grouped by icon, in tab order (each group where its first tab is).
