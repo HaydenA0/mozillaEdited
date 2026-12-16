@@ -1516,6 +1516,7 @@
         if (i < 9) {
           let number = el("span", "custom-tab-dot-number");
           number.textContent = i + 1;
+          number.style.setProperty("--i", i); // they pop in one after another
           dot.append(number);
         }
         this.tabsOf.set(dot, group.map(({ tab }) => tab));
