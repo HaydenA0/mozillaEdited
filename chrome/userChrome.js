@@ -1216,6 +1216,10 @@
   // swap the two; tabs are reordered to match (a dot's tabs move together,
   // so a site's tabs end up side by side). The bar stays up, following tabs
   // as they open, close and change, until Ctrl+. hides it again.
+  // Firefox's own tab order is kept grouped the same way, shown or not, so
+  // Ctrl+Tab and Ctrl+Left/Right go through the tabs in the order the bar
+  // shows: a tab that opens on a site (or gets its icon) joins the end of the
+  // tabs already showing that icon.
   const DOT_HOLD_MS = 250; // press this long to pick a dot up
   const DOT_SLOP_PX = 6; // moving further before that is not a hold
   let tabDots = {
@@ -1226,6 +1230,8 @@
     tabsOf: new WeakMap(), // dot, stack or row -> its tabs
     drag: null,
     justDropped: false,
+    icons: new WeakMap(), // tab -> { host, icon }: its last icon, for while it reloads
+    regroupTimer: null,
 
     init() {
       this.root.popover = "manual";
@@ -1249,7 +1255,14 @@
         if (e.detail.changed.some(a => a == "label" || a == "image")) {
           this.render();
         }
+        if (e.detail.changed.includes("image")) {
+          this.regroupSoon();
+        }
       });
+      for (let type of ["TabOpen", "TabPinned", "TabUnpinned"]) {
+        gBrowser.tabContainer.addEventListener(type, () => this.regroupSoon());
+      }
+      this.regroupSoon(); // tabs restored at startup
       this.root.addEventListener("pointerdown", e => this.press(e));
       this.root.addEventListener("pointermove", e => this.move(e));
       this.root.addEventListener("pointerup", () => this.release(true));
@@ -1385,6 +1398,22 @@
       }
     },
 
+    // ---- Firefox's tab order follows the bar ----
+    regroupSoon() {
+      clearTimeout(this.regroupTimer);
+      this.regroupTimer = setTimeout(() => this.regroup());
+    },
+
+    regroup() {
+      if (this.drag?.active) {
+        return;
+      }
+      let order = this.groups().flat().map(({ tab }) => tab);
+      if (order.some((tab, i) => tab != gBrowser.visibleTabs[i])) {
+        this.reorder(order);
+      }
+    },
+
     shown() {
       return this.root.matches(":popover-open") && !this.hiding;
     },
@@ -1404,13 +1433,28 @@
       popIn(this.root, "translateY(10px) scale(0.9)");
     },
 
-    // Tabs grouped by icon, in tab order. Tabs without an icon of their own
-    // (Firefox's globe) stay apart: the globe says nothing about the site.
+    // Tabs grouped by icon, in tab order (each group where its first tab is).
+    // Tabs without an icon of their own (Firefox's globe) stay apart: the
+    // globe says nothing about the site. Except while a tab reloads on the
+    // same site (Firefox drops the icon meanwhile): it keeps its last one, so
+    // it doesn't leave its stack and come back. Pinned tabs group apart from
+    // the others, since they can't be mixed in among them.
     groups() {
       let groups = new Map();
       for (let tab of gBrowser.visibleTabs) {
         let id = tabIdentity(tab);
-        let key = id.icon == DEFAULT_ICON ? tab : id.icon;
+        let host = "";
+        try {
+          host = new URL(id.urls[0]).host;
+        } catch (e) {}
+        let icon = id.icon;
+        if (icon != DEFAULT_ICON) {
+          this.icons.set(tab, { host, icon });
+        } else if (host && this.icons.get(tab)?.host == host) {
+          icon = this.icons.get(tab).icon;
+          id = { ...id, icon, iconLookup: false }; // drawn with it too
+        }
+        let key = icon == DEFAULT_ICON ? tab : (tab.pinned ? "pinned " : "") + icon;
         if (!groups.has(key)) {
           groups.set(key, []);
         }
